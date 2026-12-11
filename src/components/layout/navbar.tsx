@@ -1,9 +1,8 @@
 import Link from "next/link"
 
-import { Button } from "@/components/ui/button"
-
 import { LocationPicker } from "./location-picker"
 import { MobileNav } from "./mobile-nav"
+import { NavAuth } from "./nav-auth"
 import { NavLinks } from "./nav-links"
 import { PizzaMark } from "./pizza-mark"
 import { SearchPopover } from "./search-popover"
@@ -41,24 +40,7 @@ export function Navbar() {
               <ThemeMenu />
             </div>
 
-            <Button
-              variant="ghost"
-              size="lg"
-              className="ml-1 hidden h-10 rounded-full px-3.5 text-[0.95rem] font-semibold md:inline-flex"
-              nativeButton={false}
-              render={<Link href="/sign-in" />}
-            >
-              Sign In
-            </Button>
-
-            <Button
-              size="lg"
-              className="ml-1 hidden h-10 rounded-lg bg-brand px-5 text-sm font-semibold text-brand-foreground shadow-sm hover:bg-brand/90 sm:inline-flex"
-              nativeButton={false}
-              render={<Link href="/sign-up" />}
-            >
-              Sign Up
-            </Button>
+            <NavAuth />
 
             <MobileNav />
           </div>

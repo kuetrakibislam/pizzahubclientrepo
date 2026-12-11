@@ -2,7 +2,13 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { MenuIcon } from "lucide-react"
+import { useRouter } from "next/navigation"
+import {
+  ChartColumnIcon,
+  LogOutIcon,
+  MenuIcon,
+  SettingsIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -13,15 +19,34 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
+import { authClient, useSession } from "@/lib/auth-client"
 
 import { LocationPicker } from "./location-picker"
 import { NavLinks } from "./nav-links"
 import { PizzaMark } from "./pizza-mark"
+import { ProfileSummary, type ProfileUser } from "./profile-summary"
 import { ThemeMenu } from "./theme-menu"
 
 export function MobileNav() {
   const [open, setOpen] = useState(false)
+  const router = useRouter()
+  const { data: session, isPending } = useSession()
   const close = () => setOpen(false)
+
+  const profileUser: ProfileUser | null = session?.user
+    ? {
+        name: session.user.name ?? "PizzaHub user",
+        email: session.user.email ?? "",
+        image: session.user.image,
+        role: session.user.role,
+      }
+    : null
+
+  async function handleSignOut() {
+    await authClient.signOut()
+    setOpen(false)
+    router.refresh()
+  }
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -60,6 +85,35 @@ export function MobileNav() {
             onNavigate={close}
           />
 
+          {profileUser ? (
+            <>
+              <Separator className="bg-brand/10" />
+
+              <div className="rounded-xl bg-background p-3 ring-1 ring-border/60">
+                <ProfileSummary user={profileUser} />
+
+                <div className="mt-3 flex flex-col gap-0.5">
+                  <Link
+                    href="/dashboard"
+                    onClick={close}
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                  >
+                    <ChartColumnIcon className="size-4 text-brand" />
+                    Dashboard
+                  </Link>
+                  <Link
+                    href="/dashboard?section=profile-settings"
+                    onClick={close}
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors hover:bg-muted"
+                  >
+                    <SettingsIcon className="size-4 text-muted-foreground" />
+                    Profile Settings
+                  </Link>
+                </div>
+              </div>
+            </>
+          ) : null}
+
           <Separator className="bg-brand/10" />
 
           <div className="flex items-center justify-between">
@@ -71,23 +125,42 @@ export function MobileNav() {
         </div>
 
         <div className="mt-auto flex flex-col gap-2 border-t border-brand/10 p-5">
-          <Button
-            variant="outline"
-            size="lg"
-            className="h-10 w-full rounded-lg font-semibold"
-            nativeButton={false}
-            render={<Link href="/sign-in" onClick={close} />}
-          >
-            Sign In
-          </Button>
-          <Button
-            size="lg"
-            className="h-10 w-full rounded-lg bg-brand font-semibold text-brand-foreground hover:bg-brand/90"
-            nativeButton={false}
-            render={<Link href="/sign-up" onClick={close} />}
-          >
-            Sign Up
-          </Button>
+          {isPending ? (
+            <div
+              aria-hidden="true"
+              className="h-10 w-full animate-pulse rounded-lg bg-muted"
+            />
+          ) : profileUser ? (
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={handleSignOut}
+              className="h-10 w-full justify-start rounded-lg border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive"
+            >
+              <LogOutIcon className="size-4" />
+              Logout
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="lg"
+                className="h-10 w-full rounded-lg font-semibold"
+                nativeButton={false}
+                render={<Link href="/sign-in" onClick={close} />}
+              >
+                Sign In
+              </Button>
+              <Button
+                size="lg"
+                className="h-10 w-full rounded-lg bg-brand font-semibold text-brand-foreground hover:bg-brand/90"
+                nativeButton={false}
+                render={<Link href="/sign-up" onClick={close} />}
+              >
+                Sign Up
+              </Button>
+            </>
+          )}
         </div>
       </SheetContent>
     </Sheet>

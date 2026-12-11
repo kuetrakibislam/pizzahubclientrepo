@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import {
   ChartColumnIcon,
   ClipboardListIcon,
@@ -220,7 +221,15 @@ export function DashboardShell({
   role: DashboardRole
   user: { name: string; email: string }
 }) {
-  const [active, setActive] = useState<DashboardSection>("overview")
+  const searchParams = useSearchParams()
+  const [active, setActive] = useState<DashboardSection>(() => {
+    const requested = searchParams.get("section")
+    const isAllowed = dashboardNav[role].some(
+      (item) => item.value === requested
+    )
+
+    return isAllowed ? (requested as DashboardSection) : "overview"
+  })
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const copy = sectionCopy[active]
@@ -228,6 +237,14 @@ export function DashboardShell({
   function selectSection(section: DashboardSection) {
     setActive(section)
     setMobileOpen(false)
+
+    const url = new URL(window.location.href)
+    if (section === "overview") {
+      url.searchParams.delete("section")
+    } else {
+      url.searchParams.set("section", section)
+    }
+    window.history.replaceState(null, "", url)
   }
 
   return (
@@ -235,7 +252,11 @@ export function DashboardShell({
       <div className="mx-auto flex min-h-dvh w-full max-w-[1500px] items-stretch gap-6 lg:min-h-[calc(100dvh-2rem)] lg:px-4">
         <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] w-60 shrink-0 self-start lg:block xl:w-64">
           <div className="h-full rounded-xl bg-[#3a2a22] shadow-[0_18px_36px_rgba(58,42,34,0.25)]">
-            <SidebarPanel role={role} active={active} onSelect={setActive} />
+            <SidebarPanel
+              role={role}
+              active={active}
+              onSelect={selectSection}
+            />
           </div>
         </aside>
 

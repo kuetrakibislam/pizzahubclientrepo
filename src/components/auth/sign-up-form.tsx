@@ -3,14 +3,31 @@
 import { useState, type ChangeEvent, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { CircleAlertIcon, UploadIcon } from "lucide-react"
+import {
+  CircleAlertIcon,
+  EyeIcon,
+  EyeOffIcon,
+  UploadIcon,
+} from "lucide-react"
 import { cn } from "cn"
 
 import { GoogleIcon } from "@/components/auth/google-icon"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { signIn, signUp } from "@/lib/auth-client"
 
@@ -29,6 +46,9 @@ export function SignUpForm() {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [role, setRole] = useState<SignupRole>("customer")
   const [image, setImage] = useState<string | null>(null)
   const [imageName, setImageName] = useState<string | null>(null)
@@ -36,6 +56,8 @@ export function SignUpForm() {
   const [pending, setPending] = useState<"email" | "google" | null>(null)
 
   const isPending = pending !== null
+  const passwordsMismatch =
+    confirmPassword.length > 0 && confirmPassword !== password
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -86,6 +108,11 @@ export function SignUpForm() {
 
     if (!/[a-z]/.test(password) || !/[A-Z]/.test(password)) {
       setError("Password must include both uppercase and lowercase letters.")
+      return
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords don't match. Please retype them.")
       return
     }
 
@@ -178,19 +205,88 @@ export function SignUpForm() {
           <FieldLabel htmlFor="password" className="font-semibold">
             Password
           </FieldLabel>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            placeholder="•••••••• (6+, Aa)"
-            required
-            minLength={6}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            disabled={isPending}
-            className="h-11 rounded-lg px-3"
-          />
+          <InputGroup className="h-11 rounded-lg">
+            <InputGroupInput
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="•••••••• (6+, Aa)"
+              required
+              minLength={6}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={isPending}
+              className="h-full px-3"
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-sm"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+                disabled={isPending}
+              >
+                {showPassword ? (
+                  <EyeOffIcon className="size-4" />
+                ) : (
+                  <EyeIcon className="size-4" />
+                )}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
+
+        <Field
+          className="gap-1.5"
+          data-invalid={passwordsMismatch || undefined}
+        >
+          <FieldLabel htmlFor="confirm-password" className="font-semibold">
+            Retype Password
+          </FieldLabel>
+          <InputGroup className="h-11 rounded-lg">
+            <InputGroupInput
+              id="confirm-password"
+              name="confirm-password"
+              type={showConfirmPassword ? "text" : "password"}
+              autoComplete="new-password"
+              placeholder="Re-enter your password"
+              required
+              minLength={6}
+              aria-invalid={passwordsMismatch || undefined}
+              aria-describedby={
+                passwordsMismatch ? "confirm-password-error" : undefined
+              }
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              disabled={isPending}
+              className="h-full px-3"
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-sm"
+                aria-label={
+                  showConfirmPassword
+                    ? "Hide retype password"
+                    : "Show retype password"
+                }
+                aria-pressed={showConfirmPassword}
+                onClick={() => setShowConfirmPassword((visible) => !visible)}
+                disabled={isPending}
+              >
+                {showConfirmPassword ? (
+                  <EyeOffIcon className="size-4" />
+                ) : (
+                  <EyeIcon className="size-4" />
+                )}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+          {passwordsMismatch ? (
+            <FieldError id="confirm-password-error">
+              Passwords don&apos;t match yet.
+            </FieldError>
+          ) : null}
         </Field>
 
         <Field className="gap-1.5">

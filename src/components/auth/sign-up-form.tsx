@@ -134,8 +134,17 @@ export function SignUpForm() {
       return
     }
 
+    // Cache Components keeps this page mounted after navigating away, so clear
+    // the form and pending state first. Coming back here later should show a
+    // fresh sign-up form, not "Creating account…" with disabled fields.
+    setName("")
+    setEmail("")
+    setPassword("")
+    setConfirmPassword("")
+    setImage(null)
+    setImageName(null)
+    setPending(null)
     router.push("/dashboard")
-    router.refresh()
   }
 
   async function handleGoogleSignIn() {

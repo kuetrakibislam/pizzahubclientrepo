@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import {
   ChartColumnIcon,
   LogOutIcon,
@@ -29,7 +29,7 @@ import { ThemeMenu } from "./theme-menu"
 
 export function MobileNav() {
   const [open, setOpen] = useState(false)
-  const router = useRouter()
+  const pathname = usePathname()
   const { data: session, isPending } = useSession()
   const close = () => setOpen(false)
 
@@ -45,7 +45,15 @@ export function MobileNav() {
   async function handleSignOut() {
     await authClient.signOut()
     setOpen(false)
-    router.refresh()
+
+    // A full document load clears the client router cache and every page
+    // state preserved by Activity, so the next sign-in starts from scratch.
+    if (pathname.startsWith("/dashboard")) {
+      window.location.assign("/sign-in")
+      return
+    }
+
+    window.location.reload()
   }
 
   return (

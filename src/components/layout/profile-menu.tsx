@@ -1,7 +1,6 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import {
   ChartColumnIcon,
   ChevronDownIcon,
@@ -23,11 +22,12 @@ import { authClient } from "@/lib/auth-client"
 import { initialsFor, ProfileSummary, type ProfileUser } from "./profile-summary"
 
 export function ProfileMenu({ user }: { user: ProfileUser }) {
-  const router = useRouter()
-
   async function handleSignOut() {
     await authClient.signOut()
-    router.refresh()
+
+    // A full document load clears the client router cache and every page
+    // state preserved by Activity, so the next sign-in starts from scratch.
+    window.location.assign("/")
   }
 
   return (

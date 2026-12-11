@@ -61,8 +61,14 @@ export function SignInForm() {
       return
     }
 
+    // Cache Components keeps this page mounted after navigating away, so clear
+    // the form and pending state first. Returning here (for example after
+    // signing out) then shows an idle sign-in form instead of a stuck
+    // "Signing in…" one with disabled fields.
+    setEmail("")
+    setPassword("")
+    setPending(null)
     router.push("/dashboard")
-    router.refresh()
   }
 
   async function handleGoogleSignIn() {

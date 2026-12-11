@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/card"
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -43,6 +44,7 @@ import {
 } from "@/components/ui/sheet"
 import { PizzaMark } from "@/components/layout/pizza-mark"
 
+import { AddMenuItemForm } from "./add-menu-item-form"
 import {
   dashboardNav,
   roleLabels,
@@ -182,13 +184,19 @@ function SectionContent({
   role,
   section,
   userName,
+  onSelect,
 }: {
   role: DashboardRole
   section: DashboardSection
   userName: string
+  onSelect: (section: DashboardSection) => void
 }) {
   if (section === "overview") {
     return <OverviewContent role={role} userName={userName} />
+  }
+
+  if (section === "add-menu-item") {
+    return <AddMenuItemForm />
   }
 
   const copy = sectionCopy[section]
@@ -209,6 +217,18 @@ function SectionContent({
           </EmptyTitle>
           <EmptyDescription>{copy.emptyDescription}</EmptyDescription>
         </EmptyHeader>
+        {section === "my-menu-items" ? (
+          <EmptyContent>
+            <Button
+              type="button"
+              onClick={() => onSelect("add-menu-item")}
+              className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground shadow-sm hover:bg-brand/90"
+            >
+              <PlusIcon />
+              Add Menu Item
+            </Button>
+          </EmptyContent>
+        ) : null}
       </Empty>
     </Card>
   )
@@ -334,6 +354,7 @@ export function DashboardShell({
                 role={role}
                 section={active}
                 userName={user.name}
+                onSelect={selectSection}
               />
             </div>
           </main>

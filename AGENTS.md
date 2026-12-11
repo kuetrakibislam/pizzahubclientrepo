@@ -39,7 +39,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 # PizzaHub client app
 
-Early-stage Next.js 16 App Router frontend. npm is the package manager (`package-lock.json`). The only implemented route is the starter home page plus better-auth's catch-all API route.
+Early-stage Next.js 16 App Router frontend (Next 16.5.1, React 19). npm is the package manager (`package-lock.json`); no CI, no test runner. Routes: home (`src/app/page.tsx` + home sections), `(auth)/sign-in|sign-up`, role-aware `/dashboard`, and better-auth's catch-all API route. The stock `README.md` is create-next-app boilerplate — trust this file and the code over it.
 
 ## Commands
 
@@ -49,7 +49,7 @@ Early-stage Next.js 16 App Router frontend. npm is the package manager (`package
 - `npm run lint` — full ESLint run; `npx eslint <path>` for one file.
 - No test runner or test script exists.
 
-`next build` runs TypeScript but not ESLint, so run `npm run lint` separately. Lint currently reports 2 pre-existing `react-hooks/set-state-in-effect` errors in generated shadcn files (`src/components/ui/carousel.tsx`, `src/hooks/use-mobile.ts`); use that as the baseline instead of assuming your change caused them.
+`next build` runs TypeScript but not ESLint, so run `npm run lint` separately. Full lint currently exits 1 with 2 pre-existing `react-hooks/set-state-in-effect` errors in generated shadcn files (`src/components/ui/carousel.tsx`, `src/hooks/use-mobile.ts`) plus 4 warnings; use that as the baseline instead of assuming your change caused them.
 
 ## Framework config that changes defaults
 
@@ -62,10 +62,13 @@ Early-stage Next.js 16 App Router frontend. npm is the package manager (`package
 ## Structure and conventions
 
 - `@/*` maps to `src/*` (see `tsconfig.json`). Routes in `src/app`, primitives in `src/components/ui`, hooks in `src/hooks`, auth/highlighting helpers in `src/lib`.
-- shadcn uses the `base-nova` style (`components.json`) and is built on `@base-ui/react`, not Radix. Add primitives with `npx shadcn@latest add <component>`. Generated files use `cn` from the `cn` package (also re-exported by `@/lib/utils`); keep that import style.
+- shadcn uses the `base-nova` style (`components.json`) and is built on `@base-ui/react`, not Radix. Add primitives with `npx shadcn@latest add <component>`. Generated files use `cn` from the `cn` package (also re-exported by `@/lib/utils`); keep that import style. Base UI triggers compose with a `render` prop (e.g. `SheetTrigger render={<Button/>}`), not Radix's `asChild` — copy an existing usage instead of assuming Radix APIs.
+- Root `src/app/layout.tsx` renders the global `Navbar` and `Footer` on every route, including `(auth)` and `/dashboard` (which adds its own sidebar/mobile `Sheet` header). Account for that chrome when styling those pages.
+- Dashboard wiring: `src/app/dashboard/page.tsx` wraps `DashboardGate` in `<Suspense>`; the gate (server) reads `headers()` + `auth.api.getSession`, redirects signed-out users to `/sign-in`, and passes a normalized role (`vendor`/`admin`, else `customer` — see `src/components/dashboard/nav.ts`) to the client `DashboardShell`. The active section is client state synced to `?section=` via `window.history.replaceState` (not the router), the sidebar is hidden below `lg` in favour of a `Sheet`, and every section except `overview` and `add-menu-item` is still a `sectionCopy`-driven `Empty` placeholder. `add-menu-item` (`add-menu-item-form.tsx`) is a client-only form with a live preview — there is no menu API endpoint yet, so don't invent one.
 - Auth is better-auth with the native MongoDB driver (no ORM or migrations). `src/lib/auth.ts` is server-only and throws at import if `BETTER_AUTH_DB_URL` is unset. The handler is `src/app/api/auth/[...all]/route.ts`; the browser client is `src/lib/auth-client.ts`.
-- `src/lib/auth-client.ts` calls `createAuthClient` twice, so the exported `signIn`/`signUp`/`useSession` come from a second client and ignore the configured `baseURL`. Fix that instead of copying the pattern.
+- `src/lib/auth-client.ts` is a single `createAuthClient` (`baseURL: NEXT_PUBLIC_API_URL || http://localhost:3000`, `inferAdditionalFields`), exporting `signIn`/`signUp`/`useSession` from that same client.
 - Required env vars (gitignored `.env`): `BETTER_AUTH_DB_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_API_URL`. Never commit or echo their values.
+- Form convention (auth forms): `"use client"` components built from shadcn `Field`/`FieldGroup`/`FieldLabel` + `Input`, `h-11 rounded-lg` controls, `bg-brand` primary buttons, `Spinner` for pending state. Cache Components keeps pages mounted after navigation, so clear form/pending state before `router.push` (see `sign-in-form.tsx`) or a revisited form stays stuck in its pending state.
 
 ## Next.js 16 docs
 

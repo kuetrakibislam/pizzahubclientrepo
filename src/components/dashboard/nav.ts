@@ -79,9 +79,8 @@ export const sectionCopy: Record<
   "add-menu-item": {
     title: "Add Menu Item",
     description: "Create a new dish for your restaurant menu.",
-    emptyTitle: "Menu item editor is coming soon",
-    emptyDescription:
-      "This is where you'll add photos, pricing, availability and details for a new dish.",
+    emptyTitle: "",
+    emptyDescription: "",
   },
   "customer-orders": {
     title: "Customer Orders",

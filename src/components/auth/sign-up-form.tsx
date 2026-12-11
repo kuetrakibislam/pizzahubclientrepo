@@ -1,0 +1,296 @@
+"use client"
+
+import { useState, type ChangeEvent, type FormEvent } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { CircleAlertIcon, UploadIcon } from "lucide-react"
+import { cn } from "cn"
+
+import { GoogleIcon } from "@/components/auth/google-icon"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
+import { signIn, signUp } from "@/lib/auth-client"
+
+type SignupRole = "customer" | "vendor"
+
+const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024
+
+const roles: { value: SignupRole; label: string; emoji: string }[] = [
+  { value: "customer", label: "Customer", emoji: "🍕" },
+  { value: "vendor", label: "Vendor", emoji: "🏪" },
+]
+
+export function SignUpForm() {
+  const router = useRouter()
+
+  const [name, setName] = useState("")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [role, setRole] = useState<SignupRole>("customer")
+  const [image, setImage] = useState<string | null>(null)
+  const [imageName, setImageName] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState<"email" | "google" | null>(null)
+
+  const isPending = pending !== null
+
+  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please choose an image file for your profile picture.")
+      return
+    }
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError("Profile images must be smaller than 1.5 MB.")
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImage(reader.result)
+        setImageName(file.name)
+        setError(null)
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+
+    const trimmedName = name.trim()
+    const trimmedEmail = email.trim()
+
+    if (!trimmedName) {
+      setError("Please enter your full name.")
+      return
+    }
+
+    if (!/^\S+@\S+\.\S+$/.test(trimmedEmail)) {
+      setError("Please enter a valid email address.")
+      return
+    }
+
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long.")
+      return
+    }
+
+    if (!/[a-z]/.test(password) || !/[A-Z]/.test(password)) {
+      setError("Password must include both uppercase and lowercase letters.")
+      return
+    }
+
+    setPending("email")
+
+    const { error: authError } = await signUp.email({
+      name: trimmedName,
+      email: trimmedEmail,
+      password,
+      role,
+      ...(image ? { image } : {}),
+    })
+
+    if (authError) {
+      setError(
+        authError.message ?? "We couldn't create your account. Please try again."
+      )
+      setPending(null)
+      return
+    }
+
+    router.push("/dashboard")
+    router.refresh()
+  }
+
+  async function handleGoogleSignIn() {
+    setError(null)
+    setPending("google")
+
+    const { error: authError } = await signIn.social({
+      provider: "google",
+      callbackURL: "/",
+    })
+
+    if (authError) {
+      setError(
+        authError.message ?? "Google sign up isn't available right now."
+      )
+      setPending(null)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-7">
+      {error ? (
+        <Alert variant="destructive" className="mb-4 bg-destructive/5">
+          <CircleAlertIcon />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <FieldGroup className="gap-3.5">
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="full-name" className="font-semibold">
+            Full Name
+          </FieldLabel>
+          <Input
+            id="full-name"
+            name="name"
+            type="text"
+            autoComplete="name"
+            placeholder="Jane Doe"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            disabled={isPending}
+            className="h-11 rounded-lg px-3"
+          />
+        </Field>
+
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="email" className="font-semibold">
+            Email
+          </FieldLabel>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="jane@mail.com"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            disabled={isPending}
+            className="h-11 rounded-lg px-3"
+          />
+        </Field>
+
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="password" className="font-semibold">
+            Password
+          </FieldLabel>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="•••••••• (6+, Aa)"
+            required
+            minLength={6}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={isPending}
+            className="h-11 rounded-lg px-3"
+          />
+        </Field>
+
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="profile-image" className="font-semibold">
+            Profile Image{" "}
+            <span className="font-normal text-muted-foreground">(optional)</span>
+          </FieldLabel>
+          <label
+            htmlFor="profile-image"
+            className="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/40 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
+          >
+            <UploadIcon className="size-4 shrink-0" />
+            <span className="truncate">{imageName ?? "Upload or skip"}</span>
+            <input
+              id="profile-image"
+              name="image"
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={handleImageChange}
+              disabled={isPending}
+            />
+          </label>
+        </Field>
+
+        <Field className="gap-2">
+          <FieldTitle className="font-semibold">Account Role</FieldTitle>
+          <div className="flex flex-wrap gap-2">
+            {roles.map((option) => {
+              const isActive = role === option.value
+
+              return (
+                <Button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setRole(option.value)}
+                  disabled={isPending}
+                  className={cn(
+                    "h-8 gap-1.5 rounded-full px-3 text-xs font-semibold",
+                    isActive
+                      ? "bg-brand text-brand-foreground hover:bg-brand/90"
+                      : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                  )}
+                >
+                  <span aria-hidden="true">{option.emoji}</span>
+                  {option.label}
+                </Button>
+              )
+            })}
+          </div>
+        </Field>
+      </FieldGroup>
+
+      <div className="mt-6 flex flex-col gap-3">
+        <Button
+          type="submit"
+          disabled={isPending}
+          className="h-11 w-full rounded-lg bg-brand text-sm font-semibold text-brand-foreground shadow-sm hover:bg-brand/90"
+        >
+          {pending === "email" ? (
+            <>
+              <Spinner />
+              Creating account…
+            </>
+          ) : (
+            "Sign Up"
+          )}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleGoogleSignIn}
+          disabled={isPending}
+          className="h-11 w-full rounded-lg border-brand/60 text-sm font-semibold text-brand hover:bg-brand/5 hover:text-brand dark:border-brand/60 dark:bg-transparent dark:hover:bg-brand/10"
+        >
+          {pending === "google" ? (
+            <>
+              <Spinner />
+              Connecting…
+            </>
+          ) : (
+            <>
+              <GoogleIcon className="size-4" />
+              Continue with Google
+            </>
+          )}
+        </Button>
+      </div>
+
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Have an account?{" "}
+        <Link
+          href="/sign-in"
+          className="font-semibold text-brand hover:underline"
+        >
+          Sign In
+        </Link>
+      </p>
+    </form>
+  )
+}

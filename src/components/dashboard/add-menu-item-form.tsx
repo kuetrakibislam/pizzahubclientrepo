@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import {
   CircleAlertIcon,
   CircleCheckIcon,
@@ -32,23 +32,33 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select"
+import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { PizzaMark } from "@/components/layout/pizza-mark"
 
-const categories = ["Classic", "Vegetarian","Meat Lovers", "Gourmet", "Sides", "Deserts"] as const
+const categories = ["Classic", "Vegetarian", "Meat Lovers", "Gourmet", "Sides", "Desserts"] as const
 const prepTimes = ["5–10 min", "10–20 min", "20–30 min", "30–45 min", "45+ min"] as const
+const defaultTags = ["Wood-fired", "Bestseller"]
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
+const apiServerUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5000"
 
 type Category = (typeof categories)[number]
 
+function parsePrice(value: string) {
+  const trimmed = value.trim()
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return Number.NaN
+  return Number.parseFloat(trimmed)
+}
+
 function formatPrice(value: string) {
-  const parsed = Number.parseFloat(value)
+  const parsed = parsePrice(value)
   return Number.isFinite(parsed) && parsed > 0 ? `$${parsed.toFixed(2)}` : "$0.00"
 }
 
 export function AddMenuItemForm() {
   const [name, setName] = useState("")
-  const [category, setCategory] = useState<Category>("Pizza")
+  const [category, setCategory] = useState<Category>(categories[0])
   const [price, setPrice] = useState("")
   const [originalPrice, setOriginalPrice] = useState("")
   const [description, setDescription] = useState("")
@@ -58,20 +68,37 @@ export function AddMenuItemForm() {
   const [available, setAvailable] = useState(true)
   const [vegetarian, setVegetarian] = useState(false)
   const [tagInput, setTagInput] = useState("")
-  const [tags, setTags] = useState<string[]>(["Wood-fired", "Bestseller"])
-  const [errors, setErrors] = useState<{ name?: string; price?: string }>({})
+  const [tags, setTags] = useState<string[]>([...defaultTags])
+  const [errors, setErrors] = useState<{
+    name?: string
+    price?: string
+    originalPrice?: string
+  }>({})
   const [submittedName, setSubmittedName] = useState<string | null>(null)
+  const [serverError, setServerError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [fileInputKey, setFileInputKey] = useState(0)
+  const imageObjectUrlRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (imageObjectUrlRef.current) {
+        URL.revokeObjectURL(imageObjectUrlRef.current)
+      }
+    }
+  }, [])
 
   const previewSrc = imageFile?.url || imageUrl.trim()
-  const parsedPrice = Number.parseFloat(price)
-  const parsedOriginalPrice = Number.parseFloat(originalPrice)
-  const discount =
+  const parsedPrice = parsePrice(price)
+  const parsedOriginalPrice = parsePrice(originalPrice)
+  const hasDiscount =
     Number.isFinite(parsedPrice) &&
     Number.isFinite(parsedOriginalPrice) &&
     parsedOriginalPrice > parsedPrice &&
     parsedPrice > 0
-      ? Math.round(((parsedOriginalPrice - parsedPrice) / parsedOriginalPrice) * 100)
-      : null
+  const discount = hasDiscount
+    ? Math.round(((parsedOriginalPrice - parsedPrice) / parsedOriginalPrice) * 100)
+    : null
 
   function addTag() {
     const tag = tagInput.trim()
@@ -82,39 +109,121 @@ export function AddMenuItemForm() {
     setTagInput("")
   }
 
+  function selectImageFile(file: File | undefined) {
+    if (imageObjectUrlRef.current) {
+      URL.revokeObjectURL(imageObjectUrlRef.current)
+      imageObjectUrlRef.current = null
+    }
+
+    if (!file) {
+      setImageFile(null)
+      return
+    }
+
+    const url = URL.createObjectURL(file)
+    imageObjectUrlRef.current = url
+    setImageFile({ name: file.name, url })
+  }
+
+  function clearImageFile() {
+    selectImageFile(undefined)
+    setFileInputKey((current) => current + 1)
+  }
+
   function resetForm() {
     setName("")
-    setCategory("Pizza")
+    setCategory(categories[0])
     setPrice("")
     setOriginalPrice("")
     setDescription("")
     setImageUrl("")
-    setImageFile(null)
+    clearImageFile()
     setPrepTime(prepTimes[1])
     setAvailable(true)
     setVegetarian(false)
     setTagInput("")
-    setTags([])
+    setTags([...defaultTags])
     setErrors({})
+    setServerError(null)
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSubmitting) return
 
-    const nextErrors: { name?: string; price?: string } = {}
+    const nextErrors: {
+      name?: string
+      price?: string
+      originalPrice?: string
+    } = {}
     if (!name.trim()) {
       nextErrors.name = "Please enter an item name."
     }
     if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-      nextErrors.price = "Please enter a price greater than 0."
+      nextErrors.price = "Please enter a valid price greater than 0."
+    }
+    if (
+      originalPrice.trim() &&
+      (!Number.isFinite(parsedOriginalPrice) ||
+        parsedOriginalPrice <= parsedPrice)
+    ) {
+      nextErrors.originalPrice =
+        "Original price must be valid and higher than the price."
     }
 
     setErrors(nextErrors)
     setSubmittedName(null)
+    setServerError(null)
     if (Object.keys(nextErrors).length > 0) return
 
-    setSubmittedName(name.trim())
-    resetForm()
+    setIsSubmitting(true)
+
+    try {
+      const res = await fetch(`${apiServerUrl}/add-menuitem`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          name: name.trim(),
+          category,
+          price: parsedPrice,
+          originalPrice: Number.isFinite(parsedOriginalPrice)
+            ? parsedOriginalPrice
+            : null,
+          description: description.trim() || null,
+          imageUrl: imageUrl.trim() || null,
+          imageFileName: imageFile?.name ?? null,
+          prepTime,
+          available,
+          vegetarian,
+          tags,
+        }),
+      })
+
+      if (!res.ok) {
+        const errorData = (await res.json().catch(() => null)) as {
+          message?: string
+        } | null
+        throw new Error(
+          errorData?.message ?? `Request failed with status ${res.status}.`
+        )
+      }
+
+      await res.json().catch(() => null)
+
+      setSubmittedName(name.trim())
+      resetForm()
+    } catch (error) {
+      setServerError(
+        error instanceof Error
+          ? error.message
+          : "Could not add this item. Please try again."
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -123,10 +232,16 @@ export function AddMenuItemForm() {
         <Alert className="mb-4 border-brand/30 bg-brand/5 text-foreground">
           <CircleCheckIcon className="text-brand" />
           <AlertDescription>
-            <span className="font-semibold">“{submittedName}” added.</span> Saving
-            to the live menu connects to the menu API next — your preview below
-            shows how it will look to customers.
+            <span className="font-semibold">“{submittedName}” added.</span> It
+            has been sent to the menu — check My Menu Items to see it listed.
           </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {serverError ? (
+        <Alert variant="destructive" className="mb-4 bg-destructive/5">
+          <CircleAlertIcon />
+          <AlertDescription>{serverError}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -151,13 +266,20 @@ export function AddMenuItemForm() {
                   <Input
                     id="menu-item-name"
                     value={name}
-                    onChange={(event) => setName(event.target.value)}
+                    onChange={(event) => {
+                      setName(event.target.value)
+                      if (errors.name) {
+                        setErrors((current) => ({ ...current, name: undefined }))
+                      }
+                    }}
                     placeholder="Margherita Pizza"
-                    required
                     aria-invalid={Boolean(errors.name)}
+                    aria-describedby={errors.name ? "menu-item-name-error" : undefined}
                     className="h-11 rounded-lg px-3"
                   />
-                  {errors.name ? <FieldError>{errors.name}</FieldError> : null}
+                  {errors.name ? (
+                    <FieldError id="menu-item-name-error">{errors.name}</FieldError>
+                  ) : null}
                 </Field>
 
                 <Field className="gap-1.5">
@@ -203,14 +325,21 @@ export function AddMenuItemForm() {
                   <Input
                     id="menu-item-price"
                     value={price}
-                    onChange={(event) => setPrice(event.target.value)}
+                    onChange={(event) => {
+                      setPrice(event.target.value)
+                      if (errors.price) {
+                        setErrors((current) => ({ ...current, price: undefined }))
+                      }
+                    }}
                     placeholder="12.99"
                     inputMode="decimal"
-                    required
                     aria-invalid={Boolean(errors.price)}
+                    aria-describedby={errors.price ? "menu-item-price-error" : undefined}
                     className="h-11 rounded-lg px-3"
                   />
-                  {errors.price ? <FieldError>{errors.price}</FieldError> : null}
+                  {errors.price ? (
+                    <FieldError id="menu-item-price-error">{errors.price}</FieldError>
+                  ) : null}
                 </Field>
 
                 <Field className="gap-1.5">
@@ -220,14 +349,32 @@ export function AddMenuItemForm() {
                   <Input
                     id="menu-item-original-price"
                     value={originalPrice}
-                    onChange={(event) => setOriginalPrice(event.target.value)}
+                    onChange={(event) => {
+                      setOriginalPrice(event.target.value)
+                      if (errors.originalPrice) {
+                        setErrors((current) => ({
+                          ...current,
+                          originalPrice: undefined,
+                        }))
+                      }
+                    }}
                     placeholder="16.99"
                     inputMode="decimal"
+                    aria-invalid={Boolean(errors.originalPrice)}
+                    aria-describedby={
+                      errors.originalPrice ? "menu-item-original-price-error" : undefined
+                    }
                     className="h-11 rounded-lg px-3"
                   />
-                  <FieldDescription>
-                    Optional — shows a discount badge when it is higher.
-                  </FieldDescription>
+                  {errors.originalPrice ? (
+                    <FieldError id="menu-item-original-price-error">
+                      {errors.originalPrice}
+                    </FieldError>
+                  ) : (
+                    <FieldDescription>
+                      Optional — shows a discount badge when it is higher.
+                    </FieldDescription>
+                  )}
                 </Field>
               </div>
 
@@ -319,15 +466,13 @@ export function AddMenuItemForm() {
 
               <div>
                 <input
+                  key={fileInputKey}
                   id="menu-item-image-file"
                   type="file"
                   accept="image/*"
                   className="sr-only"
                   onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    setImageFile(
-                      file ? { name: file.name, url: URL.createObjectURL(file) } : null
-                    )
+                    selectImageFile(event.target.files?.[0])
                   }}
                 />
                 <label
@@ -347,7 +492,7 @@ export function AddMenuItemForm() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setImageFile(null)}
+                    onClick={clearImageFile}
                     className="mt-2 text-destructive hover:text-destructive"
                   >
                     <XIcon />
@@ -390,6 +535,7 @@ export function AddMenuItemForm() {
                   type="button"
                   variant="outline"
                   onClick={resetForm}
+                  disabled={isSubmitting}
                   className="h-11 w-full rounded-lg sm:w-auto"
                 >
                   <RotateCcwIcon />
@@ -397,10 +543,20 @@ export function AddMenuItemForm() {
                 </Button>
                 <Button
                   type="submit"
+                  disabled={isSubmitting}
                   className="h-11 w-full rounded-lg bg-brand px-5 text-sm font-semibold text-brand-foreground shadow-sm hover:bg-brand/90 sm:w-auto"
                 >
-                  <PlusIcon />
-                  Add Menu Item
+                  {isSubmitting ? (
+                    <>
+                      <Spinner />
+                      Adding…
+                    </>
+                  ) : (
+                    <>
+                      <PlusIcon />
+                      Add Menu Item
+                    </>
+                  )}
                 </Button>
               </div>
             </FieldGroup>
@@ -416,13 +572,13 @@ export function AddMenuItemForm() {
               role="img"
               aria-label={name.trim() || "Menu item preview"}
               className="relative flex aspect-[4/3] items-center justify-center bg-peach bg-cover bg-center"
-              style={previewSrc ? { backgroundImage: `url("${previewSrc}")` } : undefined}
+              style={previewSrc ? { backgroundImage: `url(${JSON.stringify(previewSrc)})` } : undefined}
             >
               {!previewSrc ? <PizzaMark className="size-20 opacity-70" /> : null}
               <Badge className="absolute top-3 left-3 rounded-full bg-brand text-brand-foreground">
                 {category}
               </Badge>
-              {discount ? (
+                  {hasDiscount ? (
                 <Badge className="absolute top-3 right-3 rounded-full bg-foreground text-background">
                   −{discount}%
                 </Badge>
@@ -460,7 +616,7 @@ export function AddMenuItemForm() {
                   <span className="text-xl font-extrabold text-brand">
                     {formatPrice(price)}
                   </span>
-                  {discount ? (
+              {discount !== null && discount > 0 ? (
                     <span className="text-sm text-muted-foreground line-through">
                       {formatPrice(originalPrice)}
                     </span>

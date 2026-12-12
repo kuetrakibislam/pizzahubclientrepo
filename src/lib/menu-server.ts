@@ -27,9 +27,15 @@ function normalizeMenuItem(raw: RawMenuItem, index: number): MenuItem {
     ? raw.tags.filter((tag): tag is string => typeof tag === "string")
     : []
   const id = asString(raw._id) || asString(raw.id) || `menu-item-${index}`
-  const firstImage =
-    asString(raw.imageUrl) ||
-    (Array.isArray(raw.images) ? asString(raw.images[0]) : "")
+  const gallery = Array.isArray(raw.images)
+    ? raw.images
+        .map((image) => asString(image))
+        .filter((image): image is string => Boolean(image))
+    : []
+  const firstImage = asString(raw.imageUrl) || gallery[0] || ""
+  const images = Array.from(
+    new Set([firstImage, ...gallery].filter(Boolean))
+  )
 
   return {
     id,
@@ -39,9 +45,15 @@ function normalizeMenuItem(raw: RawMenuItem, index: number): MenuItem {
     originalPrice: original !== null && original > price ? original : null,
     description: asString(raw.description) || null,
     imageUrl: firstImage || null,
+    images,
     prepTime: asString(raw.prepTime) || null,
     available: raw.available !== false,
     vegetarian: raw.vegetarian === true,
+    premium:
+      raw.premium === true ||
+      raw.isPremium === true ||
+      raw.subscriptionPlan === "premium" ||
+      raw.vendorPlan === "premium",
     tags,
     location: asString(raw.location) || null,
     vendorName:
@@ -52,8 +64,12 @@ function normalizeMenuItem(raw: RawMenuItem, index: number): MenuItem {
   }
 }
 
+function serverBaseUrl() {
+  return process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5000"
+}
+
 export async function fetchMenuItems(): Promise<MenuFetchResult> {
-  const baseUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5000"
+  const baseUrl = serverBaseUrl()
 
   try {
     const response = await fetch(`${baseUrl}/menuitems`, {
@@ -91,6 +107,60 @@ export async function fetchMenuItems(): Promise<MenuFetchResult> {
       items: [],
       error:
         "We couldn't reach the menu service. Please check the connection and try again.",
+    }
+  }
+}
+
+export type MenuItemFetchResult = {
+  item: MenuItem | null
+  error: string | null
+  notFound: boolean
+}
+
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i
+
+export async function fetchMenuItem(
+  id: string
+): Promise<MenuItemFetchResult> {
+  if (!OBJECT_ID_PATTERN.test(id)) {
+    return { item: null, error: null, notFound: true }
+  }
+
+  try {
+    const response = await fetch(`${serverBaseUrl()}/menuitems/${id}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    })
+
+    if (response.status === 404) {
+      return { item: null, error: null, notFound: true }
+    }
+
+    if (!response.ok) {
+      return {
+        item: null,
+        error: `The menu service responded with status ${response.status}.`,
+        notFound: false,
+      }
+    }
+
+    const data: unknown = await response.json()
+
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { item: null, error: null, notFound: true }
+    }
+
+    return {
+      item: normalizeMenuItem(data as RawMenuItem, 0),
+      error: null,
+      notFound: false,
+    }
+  } catch {
+    return {
+      item: null,
+      error:
+        "We couldn't load this dish right now. Please check your connection and try again.",
+      notFound: false,
     }
   }
 }

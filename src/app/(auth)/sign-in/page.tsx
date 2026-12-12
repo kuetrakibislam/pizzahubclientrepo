@@ -8,7 +8,22 @@ export const metadata: Metadata = {
   description: "Welcome back! Sign in to order fresh pizza from local shops.",
 }
 
-export default function SignInPage() {
+function safeCallbackUrl(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value
+
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+    return null
+  }
+
+  return raw
+}
+
+export default async function SignInPage({
+  searchParams,
+}: PageProps<"/sign-in">) {
+  const params = await searchParams
+  const callbackUrl = safeCallbackUrl(params.callbackUrl)
+
   return (
     <AuthShell
       brandTitle={
@@ -20,7 +35,7 @@ export default function SignInPage() {
       heading="Sign In"
       description="Welcome back! Enter your details."
     >
-      <SignInForm />
+      <SignInForm callbackUrl={callbackUrl} />
     </AuthShell>
   )
 }

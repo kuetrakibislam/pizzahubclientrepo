@@ -6,9 +6,11 @@ export type MenuItem = {
   originalPrice: number | null
   description: string | null
   imageUrl: string | null
+  images: string[]
   prepTime: string | null
   available: boolean
   vegetarian: boolean
+  premium: boolean
   tags: string[]
   location: string | null
   vendorName: string | null

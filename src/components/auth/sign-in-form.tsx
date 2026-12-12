@@ -19,7 +19,11 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { signIn } from "@/lib/auth-client"
 
-export function SignInForm() {
+export function SignInForm({
+  callbackUrl,
+}: {
+  callbackUrl?: string | null
+}) {
   const router = useRouter()
 
   const [email, setEmail] = useState("")
@@ -68,7 +72,7 @@ export function SignInForm() {
     setEmail("")
     setPassword("")
     setPending(null)
-    router.push("/dashboard")
+    router.push(callbackUrl ?? "/dashboard")
   }
 
   async function handleGoogleSignIn() {
@@ -77,7 +81,7 @@ export function SignInForm() {
 
     const { error: authError } = await signIn.social({
       provider: "google",
-      callbackURL: "/",
+      callbackURL: callbackUrl ?? "/",
     })
 
     if (authError) {

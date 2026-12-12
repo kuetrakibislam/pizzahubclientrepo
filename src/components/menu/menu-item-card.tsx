@@ -1,22 +1,13 @@
+import Link from "next/link"
 import {
   ArrowRightIcon,
   ClockIcon,
-  LeafIcon,
-  MapPinIcon,
-  StoreIcon,
+  SparklesIcon,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardTitle } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 
 import {
   categoryLabel,
@@ -51,6 +42,13 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
         {discount !== null ? (
           <Badge className="absolute top-3 right-3 rounded-full bg-neutral-900/90 px-2.5 py-1 text-[0.68rem] font-bold text-white shadow-sm">
             −{discount}%
+          </Badge>
+        ) : null}
+
+        {item.premium ? (
+          <Badge className="absolute right-3 bottom-3 gap-1 rounded-full bg-neutral-900/90 px-2.5 py-1 text-[0.68rem] font-bold text-white shadow-sm">
+            <SparklesIcon aria-hidden="true" />
+            Premium
           </Badge>
         ) : null}
       </div>
@@ -115,123 +113,14 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
           </Badge>
         </div>
 
-        <Dialog>
-          <DialogTrigger
-            render={
-              <Button className="mt-1 h-10 w-full rounded-lg bg-brand text-sm font-bold text-brand-foreground shadow-sm hover:bg-brand/90" />
-            }
-          >
-            View Details
-            <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-          </DialogTrigger>
-
-          <DialogContent className="max-h-[90dvh] gap-0 overflow-y-auto p-0 sm:max-w-lg">
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-peach">
-              <MenuItemArt
-                name={item.name}
-                category={item.category}
-                imageUrl={item.imageUrl}
-              />
-              <Badge className="absolute top-3 left-3 rounded-full bg-brand px-2.5 py-1 text-[0.68rem] font-bold text-brand-foreground shadow-sm">
-                {categoryLabel(item.category)}
-              </Badge>
-              {discount !== null ? (
-                <Badge className="absolute top-3 right-10 rounded-full bg-neutral-900/90 px-2.5 py-1 text-[0.68rem] font-bold text-white shadow-sm">
-                  −{discount}%
-                </Badge>
-              ) : null}
-            </div>
-
-            <div className="space-y-4 p-5">
-              <DialogHeader className="gap-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {item.prepTime ? (
-                    <Badge
-                      variant="outline"
-                      className="gap-1 rounded-full text-muted-foreground"
-                    >
-                      <ClockIcon aria-hidden="true" />
-                      {item.prepTime}
-                    </Badge>
-                  ) : null}
-                  {item.vegetarian ? (
-                    <Badge
-                      variant="outline"
-                      className="gap-1 rounded-full border-emerald-600/40 text-emerald-700 dark:text-emerald-400"
-                    >
-                      <LeafIcon aria-hidden="true" />
-                      Vegetarian
-                    </Badge>
-                  ) : null}
-                  <Badge
-                    className={
-                      item.available
-                        ? "rounded-full bg-emerald-600 text-white hover:bg-emerald-600"
-                        : "rounded-full bg-muted text-muted-foreground"
-                    }
-                  >
-                    {item.available ? "Available" : "Sold out"}
-                  </Badge>
-                </div>
-                <DialogTitle className="text-2xl font-extrabold tracking-tight">
-                  {item.name}
-                </DialogTitle>
-                <DialogDescription className="text-sm leading-relaxed">
-                  {item.description ?? "Fresh from the kitchen, made to order."}
-                </DialogDescription>
-              </DialogHeader>
-
-              {item.vendorName || item.location ? (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-                  {item.vendorName ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <StoreIcon className="size-4" aria-hidden="true" />
-                      {item.vendorName}
-                    </span>
-                  ) : null}
-                  {item.location ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPinIcon className="size-4" aria-hidden="true" />
-                      {item.location}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {item.tags.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {item.tags.map((tag) => (
-                    <Badge
-                      key={tag}
-                      variant="secondary"
-                      className="rounded-full px-2.5 py-1 text-xs font-semibold"
-                    >
-                      {tag}
-                    </Badge>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-4">
-                <p className="flex items-baseline gap-2">
-                  <span className="text-2xl font-extrabold text-brand">
-                    {formatPrice(item.price)}
-                  </span>
-                  {item.originalPrice ? (
-                    <span className="text-sm text-muted-foreground line-through">
-                      {formatPrice(item.originalPrice)}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {item.available
-                    ? "Available to order today"
-                    : "Currently unavailable"}
-                </p>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <Button
+          nativeButton={false}
+          render={<Link href={`/menu/${item.id}`} />}
+          className="mt-1 h-10 w-full rounded-lg bg-brand text-sm font-bold text-brand-foreground shadow-sm hover:bg-brand/90"
+        >
+          View Details
+          <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+        </Button>
       </CardContent>
     </Card>
   )

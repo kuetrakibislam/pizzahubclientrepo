@@ -4,6 +4,7 @@ import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
 import { Footer } from "@/components/layout/footer";
 import { Navbar } from "@/components/layout/navbar";
+import { Toaster } from "@/components/ui/toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,11 +31,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <Navbar />
-        <main>
-          {children}
-        </main>
-        <Footer />
+        <Toaster>
+          <Navbar />
+          <main>
+            {children}
+          </main>
+          <Footer />
+        </Toaster>
         </body>
     </html>
   );

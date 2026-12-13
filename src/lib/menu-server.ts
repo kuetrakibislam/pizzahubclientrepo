@@ -97,6 +97,64 @@ export async function fetchFeaturedMenuItems(): Promise<MenuFetchResult> {
   }
 }
 
+export type MenuCategoryCount = {
+  category: string
+  count: number
+}
+
+export async function fetchMenuCategories(): Promise<{
+  categories: MenuCategoryCount[]
+  error: string | null
+}> {
+  const baseUrl = serverBaseUrl()
+
+  try {
+    const response = await fetch(`${baseUrl}/menuitems/categories`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    })
+
+    if (!response.ok) {
+      return {
+        categories: [],
+        error: `The menu service responded with status ${response.status}.`,
+      }
+    }
+
+    const data: unknown = await response.json()
+
+    if (!Array.isArray(data)) {
+      return {
+        categories: [],
+        error: "The menu service returned an unexpected response.",
+      }
+    }
+
+    return {
+      categories: data
+        .filter(
+          (entry): entry is { category: string; count: number } =>
+            Boolean(entry) &&
+            typeof entry === "object" &&
+            typeof (entry as { category?: unknown }).category === "string" &&
+            typeof (entry as { count?: unknown }).count === "number"
+        )
+        .map((entry) => ({
+          category: entry.category.trim(),
+          count: entry.count,
+        }))
+        .filter((entry) => entry.category),
+      error: null,
+    }
+  } catch {
+    return {
+      categories: [],
+      error:
+        "We couldn't reach the menu service. Please check the connection and try again.",
+    }
+  }
+}
+
 export type MenuItemFetchResult = {
   item: MenuItem | null
   error: string | null

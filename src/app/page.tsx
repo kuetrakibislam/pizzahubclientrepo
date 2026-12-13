@@ -4,6 +4,7 @@ import { DealCards } from "@/components/home/deal-cards";
 import { FeaturedPizzas, FeaturedPizzasSkeleton } from "@/components/home/featured-pizzas";
 import { HeroSection } from "@/components/home/hero-section";
 import { HowItWorks } from "@/components/home/how-it-works";
+import { MenuCategories, MenuCategoriesSkeleton } from "@/components/home/menu-categories";
 import { WhyChooseUs } from "@/components/home/why-choose-us";
 
 export default function Home() {
@@ -14,6 +15,9 @@ export default function Home() {
         <DealCards />
         <Suspense fallback={<FeaturedPizzasSkeleton />}>
           <FeaturedPizzas />
+        </Suspense>
+        <Suspense fallback={<MenuCategoriesSkeleton />}>
+          <MenuCategories />
         </Suspense>
         <WhyChooseUs />
         <HowItWorks />

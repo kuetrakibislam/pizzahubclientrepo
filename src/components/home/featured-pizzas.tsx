@@ -28,8 +28,8 @@ export function FeaturedPizzasSkeleton() {
     <section className="bg-peach pt-12 pb-16 sm:pt-16 sm:pb-20" aria-busy="true">
       <span className="sr-only">Loading featured pizzas…</span>
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="flex flex-col items-center">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="mt-3 h-9 w-64 max-w-full" />
             <Skeleton className="mt-2 h-4 w-80 max-w-full" />
@@ -61,7 +61,7 @@ export async function FeaturedPizzas() {
   return (
     <section className="bg-peach pt-12 pb-16 sm:pt-16 sm:pb-20">
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="flex flex-col items-center gap-5 text-center">
           <div className="min-w-0">
             <p className="text-[0.7rem] font-bold tracking-[0.2em] text-brand uppercase">
               Our menu
@@ -69,7 +69,7 @@ export async function FeaturedPizzas() {
             <h2 className="mt-1.5 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
               Featured Pizzas
             </h2>
-            <p className="mt-1.5 max-w-xl text-sm text-muted-foreground sm:text-base">
+            <p className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground sm:text-base">
               Fresh picks from local kitchens — every dish here has been
               reviewed and approved by our team.
             </p>

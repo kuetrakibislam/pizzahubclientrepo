@@ -45,6 +45,7 @@ import { PizzaMark } from "@/components/layout/pizza-mark"
 
 import { AddMenuItemForm } from "./add-menu-item-form"
 import { CustomerOrders } from "./customer-orders"
+import { ManageMenuItems } from "./manage-menu-items"
 import { ManageUsers } from "./manage-users"
 import { MyMenuItems } from "./my-menu-items"
 import { MyOrders } from "./my-orders"
@@ -216,6 +217,10 @@ function SectionContent({
 
   if (section === "manage-users") {
     return <ManageUsers />
+  }
+
+  if (section === "manage-menu-items") {
+    return <ManageMenuItems />
   }
 
   const copy = sectionCopy[section]

@@ -48,26 +48,9 @@ import {
 import { toast } from "@/components/ui/toast"
 
 import { ApiError, apiFetch } from "@/lib/api"
-import { formatPrice, type MenuItem, type MenuItemStatus } from "@/lib/menu"
+import { menuStatusMeta } from "@/components/dashboard/menu-status"
+import { formatPrice, type MenuItem } from "@/lib/menu"
 import { normalizeMenuItem } from "@/lib/menu-normalize"
-
-const statusMeta: Record<
-  MenuItemStatus,
-  { label: string; className: string }
-> = {
-  approved: {
-    label: "Approved",
-    className: "bg-emerald-600 text-white hover:bg-emerald-600",
-  },
-  pending: {
-    label: "Pending",
-    className: "bg-amber-500 text-white hover:bg-amber-500",
-  },
-  rejected: {
-    label: "Rejected",
-    className: "bg-red-600 text-white hover:bg-red-600",
-  },
-}
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
@@ -421,7 +404,7 @@ export function MyMenuItems({ onAddItem }: { onAddItem: () => void }) {
       <div className="overflow-hidden rounded-xl border border-border/70 bg-cream">
         <ul className="divide-y divide-border/60 sm:hidden">
           {items.map((item) => {
-            const status = statusMeta[item.status]
+            const status = menuStatusMeta[item.status]
             const busy = pendingId === item.id
 
             return (
@@ -480,7 +463,7 @@ export function MyMenuItems({ onAddItem }: { onAddItem: () => void }) {
 
             <TableBody>
               {items.map((item) => {
-                const status = statusMeta[item.status]
+                const status = menuStatusMeta[item.status]
                 const busy = pendingId === item.id
 
                 return (

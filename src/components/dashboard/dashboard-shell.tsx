@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/card"
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -45,6 +44,9 @@ import {
 import { PizzaMark } from "@/components/layout/pizza-mark"
 
 import { AddMenuItemForm } from "./add-menu-item-form"
+import { CustomerOrders } from "./customer-orders"
+import { MyMenuItems } from "./my-menu-items"
+import { MyOrders } from "./my-orders"
 import {
   dashboardNav,
   roleLabels,
@@ -199,6 +201,18 @@ function SectionContent({
     return <AddMenuItemForm />
   }
 
+  if (section === "my-menu-items") {
+    return <MyMenuItems onAddItem={() => onSelect("add-menu-item")} />
+  }
+
+  if (section === "my-orders") {
+    return <MyOrders />
+  }
+
+  if (section === "customer-orders") {
+    return <CustomerOrders />
+  }
+
   const copy = sectionCopy[section]
   const Icon = sectionIcons[section]
 
@@ -217,18 +231,6 @@ function SectionContent({
           </EmptyTitle>
           <EmptyDescription>{copy.emptyDescription}</EmptyDescription>
         </EmptyHeader>
-        {section === "my-menu-items" ? (
-          <EmptyContent>
-            <Button
-              type="button"
-              onClick={() => onSelect("add-menu-item")}
-              className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground shadow-sm hover:bg-brand/90"
-            >
-              <PlusIcon />
-              Add Menu Item
-            </Button>
-          </EmptyContent>
-        ) : null}
       </Empty>
     </Card>
   )

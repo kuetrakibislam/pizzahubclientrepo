@@ -1,3 +1,5 @@
+export type MenuItemStatus = "approved" | "pending" | "rejected"
+
 export type MenuItem = {
   id: string
   name: string
@@ -6,9 +8,11 @@ export type MenuItem = {
   originalPrice: number | null
   description: string | null
   imageUrl: string | null
+  imageFileName: string | null
   images: string[]
   prepTime: string | null
   available: boolean
+  status: MenuItemStatus
   vegetarian: boolean
   premium: boolean
   tags: string[]

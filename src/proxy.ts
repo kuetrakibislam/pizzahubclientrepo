@@ -6,7 +6,10 @@ import { NextResponse, type NextRequest } from "next/server"
  * Menu browsing and item details stay public so guests can preview a dish;
  * placing the order is gated by the Order Now flow (the form redirects to
  * sign-in) and by the Express API, which only accepts a verified Better Auth
- * JWT. Dashboard routes are blocked here before any page code runs.
+ * JWT. Dashboard routes — including the vendor edit page at
+ * /dashboard/edit-menu-item/:id — are blocked here before any page code runs,
+ * and the page plus API re-verify the session/JWT and item ownership. The
+ * cookie check here is only a fast first gate, never the security boundary.
  */
 const SESSION_COOKIES = [
   "better-auth.session_token",

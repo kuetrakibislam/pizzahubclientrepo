@@ -1,12 +1,14 @@
 "use client"
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
 import {
   CircleAlertIcon,
   CircleCheckIcon,
   ImagePlusIcon,
   PlusIcon,
   RotateCcwIcon,
+  SaveIcon,
   XIcon,
 } from "lucide-react"
 
@@ -35,15 +37,15 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
 import { PizzaMark } from "@/components/layout/pizza-mark"
+
+import { ApiError, apiFetch } from "@/lib/api"
+import type { MenuItem } from "@/lib/menu"
 
 const categories = ["Classic", "Vegetarian", "Meat Lovers", "Gourmet", "Sides", "Desserts"] as const
 const prepTimes = ["5–10 min", "10–20 min", "20–30 min", "30–45 min", "45+ min"] as const
 const defaultTags = ["Wood-fired", "Bestseller"]
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"
-const apiServerUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:5000"
-
-type Category = (typeof categories)[number]
 
 function parsePrice(value: string) {
   const trimmed = value.trim()
@@ -56,19 +58,33 @@ function formatPrice(value: string) {
   return Number.isFinite(parsed) && parsed > 0 ? `$${parsed.toFixed(2)}` : "$0.00"
 }
 
-export function AddMenuItemForm() {
-  const [name, setName] = useState("")
-  const [category, setCategory] = useState<Category>(categories[0])
-  const [price, setPrice] = useState("")
-  const [originalPrice, setOriginalPrice] = useState("")
-  const [description, setDescription] = useState("")
-  const [imageUrl, setImageUrl] = useState("")
-  const [imageFile, setImageFile] = useState<{ name: string; url: string } | null>(null)
-  const [prepTime, setPrepTime] = useState<string>(prepTimes[1])
-  const [available, setAvailable] = useState(true)
-  const [vegetarian, setVegetarian] = useState(false)
+export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
+  const router = useRouter()
+  const isEdit = Boolean(item)
+
+  const initialCategory = item?.category ?? categories[0]
+  const initialPrepTime = item?.prepTime ?? prepTimes[1]
+  const categoryOptions = Array.from(new Set([...categories, initialCategory]))
+  const prepTimeOptions = Array.from(new Set([...prepTimes, initialPrepTime]))
+
+  const [name, setName] = useState(item?.name ?? "")
+  const [category, setCategory] = useState(initialCategory)
+  const [price, setPrice] = useState(item ? item.price.toFixed(2) : "")
+  const [originalPrice, setOriginalPrice] = useState(
+    item?.originalPrice != null ? item.originalPrice.toFixed(2) : ""
+  )
+  const [description, setDescription] = useState(item?.description ?? "")
+  const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? "")
+  const [imageFile, setImageFile] = useState<{ name: string; url: string } | null>(
+    item?.imageFileName ? { name: item.imageFileName, url: "" } : null
+  )
+  const [prepTime, setPrepTime] = useState(initialPrepTime)
+  const [available, setAvailable] = useState(item?.available ?? true)
+  const [vegetarian, setVegetarian] = useState(item?.vegetarian ?? false)
   const [tagInput, setTagInput] = useState("")
-  const [tags, setTags] = useState<string[]>([...defaultTags])
+  const [tags, setTags] = useState<string[]>(
+    item ? [...item.tags] : [...defaultTags]
+  )
   const [errors, setErrors] = useState<{
     name?: string
     price?: string
@@ -109,11 +125,15 @@ export function AddMenuItemForm() {
     setTagInput("")
   }
 
-  function selectImageFile(file: File | undefined) {
+  function revokeImageObjectUrl() {
     if (imageObjectUrlRef.current) {
       URL.revokeObjectURL(imageObjectUrlRef.current)
       imageObjectUrlRef.current = null
     }
+  }
+
+  function selectImageFile(file: File | undefined) {
+    revokeImageObjectUrl()
 
     if (!file) {
       setImageFile(null)
@@ -131,18 +151,20 @@ export function AddMenuItemForm() {
   }
 
   function resetForm() {
-    setName("")
-    setCategory(categories[0])
-    setPrice("")
-    setOriginalPrice("")
-    setDescription("")
-    setImageUrl("")
-    clearImageFile()
-    setPrepTime(prepTimes[1])
-    setAvailable(true)
-    setVegetarian(false)
+    setName(item?.name ?? "")
+    setCategory(initialCategory)
+    setPrice(item ? item.price.toFixed(2) : "")
+    setOriginalPrice(item?.originalPrice != null ? item.originalPrice.toFixed(2) : "")
+    setDescription(item?.description ?? "")
+    setImageUrl(item?.imageUrl ?? "")
+    revokeImageObjectUrl()
+    setImageFile(item?.imageFileName ? { name: item.imageFileName, url: "" } : null)
+    setFileInputKey((current) => current + 1)
+    setPrepTime(initialPrepTime)
+    setAvailable(item?.available ?? true)
+    setVegetarian(item?.vegetarian ?? false)
     setTagInput("")
-    setTags([...defaultTags])
+    setTags(item ? [...item.tags] : [...defaultTags])
     setErrors({})
     setServerError(null)
   }
@@ -178,48 +200,61 @@ export function AddMenuItemForm() {
 
     setIsSubmitting(true)
 
-    try {
-      const res = await fetch(`${apiServerUrl}/add-menuitem`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          name: name.trim(),
-          category,
-          price: parsedPrice,
-          originalPrice: Number.isFinite(parsedOriginalPrice)
-            ? parsedOriginalPrice
-            : null,
-          description: description.trim() || null,
-          imageUrl: imageUrl.trim() || null,
-          imageFileName: imageFile?.name ?? null,
-          prepTime,
-          available,
-          vegetarian,
-          tags,
-        }),
-      })
+    const trimmedName = name.trim()
+    const payload = {
+      name: trimmedName,
+      category,
+      price: parsedPrice,
+      originalPrice: Number.isFinite(parsedOriginalPrice)
+        ? parsedOriginalPrice
+        : null,
+      description: description.trim() || null,
+      imageUrl: imageUrl.trim() || null,
+      imageFileName: imageFile?.name ?? null,
+      prepTime,
+      available,
+      vegetarian,
+      tags,
+    }
 
-      if (!res.ok) {
-        const errorData = (await res.json().catch(() => null)) as {
-          message?: string
-        } | null
-        throw new Error(
-          errorData?.message ?? `Request failed with status ${res.status}.`
-        )
+    try {
+      if (item) {
+        await apiFetch(`/menuitems/${item.id}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        })
+
+        toast.add({
+          title: "Menu item updated",
+          description: `“${trimmedName}” was saved successfully.`,
+          type: "success",
+        })
+        router.push("/dashboard?section=my-menu-items")
+        return
       }
 
-      await res.json().catch(() => null)
+      await apiFetch("/add-menuitem", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      })
 
-      setSubmittedName(name.trim())
+      setSubmittedName(trimmedName)
       resetForm()
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        const callbackUrl = item
+          ? `/dashboard/edit-menu-item/${item.id}`
+          : "/dashboard?section=add-menu-item"
+        router.push(`/sign-in?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+        return
+      }
+
       setServerError(
         error instanceof Error
           ? error.message
-          : "Could not add this item. Please try again."
+          : isEdit
+            ? "Could not update this item. Please try again."
+            : "Could not add this item. Please try again."
       )
     } finally {
       setIsSubmitting(false)
@@ -252,7 +287,9 @@ export function AddMenuItemForm() {
               Item details
             </CardTitle>
             <CardDescription>
-              Tell customers what it is, what it costs and how it looks.
+              {item
+                ? `Update the details customers see for “${item.name}”.`
+                : "Tell customers what it is, what it costs and how it looks."}
             </CardDescription>
           </CardHeader>
 
@@ -273,6 +310,7 @@ export function AddMenuItemForm() {
                       }
                     }}
                     placeholder="Margherita Pizza"
+                    maxLength={120}
                     aria-invalid={Boolean(errors.name)}
                     aria-describedby={errors.name ? "menu-item-name-error" : undefined}
                     className="h-11 rounded-lg px-3"
@@ -289,10 +327,10 @@ export function AddMenuItemForm() {
                   <NativeSelect
                     id="menu-item-category"
                     value={category}
-                    onChange={(event) => setCategory(event.target.value as Category)}
+                    onChange={(event) => setCategory(event.target.value)}
                     className="w-full"
                   >
-                    {categories.map((item) => (
+                    {categoryOptions.map((item) => (
                       <NativeSelectOption key={item} value={item}>
                         {item}
                       </NativeSelectOption>
@@ -310,7 +348,7 @@ export function AddMenuItemForm() {
                     onChange={(event) => setPrepTime(event.target.value)}
                     className="w-full"
                   >
-                    {prepTimes.map((item) => (
+                    {prepTimeOptions.map((item) => (
                       <NativeSelectOption key={item} value={item}>
                         {item}
                       </NativeSelectOption>
@@ -388,6 +426,7 @@ export function AddMenuItemForm() {
                   onChange={(event) => setDescription(event.target.value)}
                   placeholder="Fresh mozzarella, San Marzano tomatoes and basil on a wood-fired crust…"
                   rows={4}
+                  maxLength={1000}
                   className="rounded-lg px-3 py-2.5"
                 />
                 <FieldDescription>
@@ -460,6 +499,7 @@ export function AddMenuItemForm() {
                   onChange={(event) => setImageUrl(event.target.value)}
                   placeholder="https://…"
                   inputMode="url"
+                  maxLength={2000}
                   className="h-11 rounded-lg px-3"
                 />
               </Field>
@@ -534,12 +574,16 @@ export function AddMenuItemForm() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={resetForm}
+                  onClick={() =>
+                    isEdit
+                      ? router.push("/dashboard?section=my-menu-items")
+                      : resetForm()
+                  }
                   disabled={isSubmitting}
                   className="h-11 w-full rounded-lg sm:w-auto"
                 >
                   <RotateCcwIcon />
-                  Cancel
+                  {isEdit ? "Back" : "Cancel"}
                 </Button>
                 <Button
                   type="submit"
@@ -549,7 +593,12 @@ export function AddMenuItemForm() {
                   {isSubmitting ? (
                     <>
                       <Spinner />
-                      Adding…
+                      {isEdit ? "Updating…" : "Adding…"}
+                    </>
+                  ) : isEdit ? (
+                    <>
+                      <SaveIcon />
+                      Update Menu Item
                     </>
                   ) : (
                     <>

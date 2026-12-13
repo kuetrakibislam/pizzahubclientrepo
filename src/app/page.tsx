@@ -1,9 +1,10 @@
+import { Suspense } from "react"
+
 import { DealCards } from "@/components/home/deal-cards";
+import { FeaturedPizzas, FeaturedPizzasSkeleton } from "@/components/home/featured-pizzas";
 import { HeroSection } from "@/components/home/hero-section";
 import { HowItWorks } from "@/components/home/how-it-works";
 import { WhyChooseUs } from "@/components/home/why-choose-us";
-import { Footer } from "@/components/layout/footer";
-import { Navbar } from "@/components/layout/navbar";
 
 export default function Home() {
   return (
@@ -11,6 +12,9 @@ export default function Home() {
       <main className="flex-1">
         <HeroSection />
         <DealCards />
+        <Suspense fallback={<FeaturedPizzasSkeleton />}>
+          <FeaturedPizzas />
+        </Suspense>
         <WhyChooseUs />
         <HowItWorks />
       </main>

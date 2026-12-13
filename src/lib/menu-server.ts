@@ -53,6 +53,50 @@ export async function fetchMenuItems(): Promise<MenuFetchResult> {
   }
 }
 
+export async function fetchFeaturedMenuItems(): Promise<MenuFetchResult> {
+  const baseUrl = serverBaseUrl()
+
+  try {
+    const response = await fetch(`${baseUrl}/menuitems/featured`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    })
+
+    if (!response.ok) {
+      return {
+        items: [],
+        error: `The menu service responded with status ${response.status}.`,
+      }
+    }
+
+    const data: unknown = await response.json()
+
+    if (!Array.isArray(data)) {
+      return {
+        items: [],
+        error: "The menu service returned an unexpected response.",
+      }
+    }
+
+    return {
+      items: data
+        .filter(
+          (item): item is RawMenuItem =>
+            Boolean(item) && typeof item === "object"
+        )
+        .map(normalizeMenuItem)
+        .slice(0, 4),
+      error: null,
+    }
+  } catch {
+    return {
+      items: [],
+      error:
+        "We couldn't reach the menu service. Please check the connection and try again.",
+    }
+  }
+}
+
 export type MenuItemFetchResult = {
   item: MenuItem | null
   error: string | null

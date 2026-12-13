@@ -36,7 +36,7 @@ function categoryIcon(category: string) {
 
 export function MenuCategoriesSkeleton() {
   return (
-    <section className="bg-cream pb-14 sm:pb-16" aria-busy="true">
+    <section className="bg-cream pt-12 pb-14 sm:pt-16 sm:pb-16" aria-busy="true">
       <span className="sr-only">Loading menu categories…</span>
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-center">
@@ -62,7 +62,7 @@ export async function MenuCategories() {
   }
 
   return (
-    <section className="bg-cream pb-14 sm:pb-16">
+    <section className="bg-cream pt-12 pb-14 sm:pt-16 sm:pb-16">
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="text-center">
           <p className="text-[0.7rem] font-bold tracking-[0.2em] text-brand uppercase">

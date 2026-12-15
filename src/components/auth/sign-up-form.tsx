@@ -8,6 +8,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   UploadIcon,
+  XIcon,
 } from "lucide-react"
 import { cn } from "cn"
 
@@ -29,11 +30,12 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
+import { uploadImage } from "@/lib/api"
 import { signIn, signUp } from "@/lib/auth-client"
 
 type SignupRole = "customer" | "vendor"
 
-const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 const roles: { value: SignupRole; label: string; emoji: string }[] = [
   { value: "customer", label: "Customer", emoji: "🍕" },
@@ -52,15 +54,19 @@ export function SignUpForm() {
   const [role, setRole] = useState<SignupRole>("customer")
   const [image, setImage] = useState<string | null>(null)
   const [imageName, setImageName] = useState<string | null>(null)
+  const [uploadingImage, setUploadingImage] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<"email" | "google" | null>(null)
 
-  const isPending = pending !== null
+  const isPending = pending !== null || uploadingImage
   const passwordsMismatch =
     confirmPassword.length > 0 && confirmPassword !== password
 
-  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
+    // Allow choosing the same file again after removing it.
+    event.target.value = ""
+
     if (!file) return
 
     if (!file.type.startsWith("image/")) {
@@ -69,19 +75,31 @@ export function SignUpForm() {
     }
 
     if (file.size > MAX_IMAGE_BYTES) {
-      setError("Profile images must be smaller than 1.5 MB.")
+      setError("Profile images must be smaller than 5 MB.")
       return
     }
 
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setImage(reader.result)
-        setImageName(file.name)
-        setError(null)
-      }
+    setUploadingImage(true)
+    setError(null)
+
+    try {
+      const url = await uploadImage(file)
+      setImage(url)
+      setImageName(file.name)
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "The image could not be uploaded. Please try another file."
+      )
+    } finally {
+      setUploadingImage(false)
     }
-    reader.readAsDataURL(file)
+  }
+
+  function removeImage() {
+    setImage(null)
+    setImageName(null)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -151,9 +169,11 @@ export function SignUpForm() {
     setError(null)
     setPending("google")
 
+    // Better Auth runs on the Express origin, so an absolute callback URL is
+    // required to land back on the Next.js app after Google redirects.
     const { error: authError } = await signIn.social({
       provider: "google",
-      callbackURL: "/",
+      callbackURL: `${window.location.origin}/dashboard`,
     })
 
     if (authError) {
@@ -303,22 +323,60 @@ export function SignUpForm() {
             Profile Image{" "}
             <span className="font-normal text-muted-foreground">(optional)</span>
           </FieldLabel>
-          <label
-            htmlFor="profile-image"
-            className="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/40 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
-          >
-            <UploadIcon className="size-4 shrink-0" />
-            <span className="truncate">{imageName ?? "Upload or skip"}</span>
-            <input
-              id="profile-image"
-              name="image"
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={handleImageChange}
-              disabled={isPending}
-            />
-          </label>
+
+          {image ? (
+            <div className="flex items-center gap-3 rounded-lg border border-input px-3 py-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={image}
+                alt="Selected profile preview"
+                className="size-10 shrink-0 rounded-full object-cover ring-2 ring-brand/20"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                {imageName ?? "Profile image"}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={removeImage}
+                disabled={isPending}
+                className="h-8 shrink-0 rounded-lg px-2 text-xs font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <XIcon className="size-3.5" aria-hidden="true" />
+                Remove
+              </Button>
+            </div>
+          ) : (
+            <label
+              htmlFor="profile-image"
+              className={cn(
+                "flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/40 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
+                isPending && "pointer-events-none opacity-60"
+              )}
+            >
+              {uploadingImage ? (
+                <Spinner className="size-4 shrink-0" />
+              ) : (
+                <UploadIcon className="size-4 shrink-0" />
+              )}
+              <span className="truncate">
+                {uploadingImage ? "Uploading to ImgBB…" : "Upload or skip"}
+              </span>
+              <input
+                id="profile-image"
+                name="image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="sr-only"
+                onChange={handleImageChange}
+                disabled={isPending}
+              />
+            </label>
+          )}
+          <p className="text-xs text-muted-foreground">
+            JPG, PNG, WEBP or GIF up to 5 MB. Stored securely via ImgBB.
+          </p>
         </Field>
 
         <Field className="gap-2">

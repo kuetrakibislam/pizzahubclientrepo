@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
+  CheckCheckIcon,
   CheckIcon,
   ClipboardListIcon,
   RefreshCwIcon,
@@ -33,6 +34,7 @@ import {
 import { toast } from "@/components/ui/toast"
 
 import { ApiError, apiFetch } from "@/lib/api"
+import { formatPrice } from "@/lib/menu"
 import {
   formatDeliveryDate,
   normalizeVendorOrder,
@@ -42,7 +44,7 @@ import {
 
 import { orderStatusMeta } from "./order-status"
 
-type DecisionStatus = Extract<OrderStatus, "accepted" | "rejected">
+type DecisionStatus = Extract<OrderStatus, "accepted" | "cancelled" | "completed">
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
@@ -59,48 +61,67 @@ function OrderActions({
   pendingStatus: DecisionStatus | null
   onDecide: (order: VendorOrder, status: DecisionStatus) => void
 }) {
-  if (order.status !== "pending") {
+  if (order.status === "pending") {
     return (
-      <span
-        className="inline-block px-1 text-sm text-muted-foreground"
-        aria-label="No action needed"
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          size="sm"
+          onClick={() => onDecide(order, "accepted")}
+          disabled={busy}
+          aria-label={`Accept ${order.customerName}'s order for ${order.itemName}`}
+          className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+        >
+          {pendingStatus === "accepted" ? (
+            <Spinner />
+          ) : (
+            <CheckIcon aria-hidden="true" />
+          )}
+          Accept
+        </Button>
+        <Button
+          size="sm"
+          onClick={() => onDecide(order, "cancelled")}
+          disabled={busy}
+          aria-label={`Cancel ${order.customerName}'s order for ${order.itemName}`}
+          className="h-8 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+        >
+          {pendingStatus === "cancelled" ? (
+            <Spinner />
+          ) : (
+            <XIcon aria-hidden="true" />
+          )}
+          Cancel
+        </Button>
+      </div>
+    )
+  }
+
+  if (order.status === "accepted") {
+    return (
+      <Button
+        size="sm"
+        onClick={() => onDecide(order, "completed")}
+        disabled={busy}
+        aria-label={`Mark ${order.customerName}'s order for ${order.itemName} as completed`}
+        className="h-8 rounded-lg bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700"
       >
-        —
-      </span>
+        {pendingStatus === "completed" ? (
+          <Spinner />
+        ) : (
+          <CheckCheckIcon aria-hidden="true" />
+        )}
+        Mark completed
+      </Button>
     )
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <Button
-        size="sm"
-        onClick={() => onDecide(order, "accepted")}
-        disabled={busy}
-        aria-label={`Accept ${order.customerName}'s order for ${order.itemName}`}
-        className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
-      >
-        {pendingStatus === "accepted" ? (
-          <Spinner />
-        ) : (
-          <CheckIcon aria-hidden="true" />
-        )}
-        Accept
-      </Button>
-      <Button
-        size="sm"
-        onClick={() => onDecide(order, "rejected")}
-        disabled={busy}
-        aria-label={`Reject ${order.customerName}'s order for ${order.itemName}`}
-        className="h-8 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
-      >
-        {pendingStatus === "rejected" ? (
-          <Spinner />
-        ) : (
-          <XIcon aria-hidden="true" />
-        )}
-        Reject
-      </Button>
-    </div>
+    <span
+      className="inline-block px-1 text-sm text-muted-foreground"
+      aria-label="No action needed"
+    >
+      —
+    </span>
   )
 }
 
@@ -198,8 +219,6 @@ export function CustomerOrders() {
                 "We couldn't load customer orders. Please try again."
               )
 
-        // A failed refresh keeps the last good queue on screen and reports the
-        // problem inline, so vendors don't lose their place over a blip.
         if (hasDataRef.current) {
           setActionError(message)
           toast.add({
@@ -262,12 +281,21 @@ export function CustomerOrders() {
         )
       )
 
+      const label =
+        status === "accepted"
+          ? "Order accepted"
+          : status === "completed"
+            ? "Order completed"
+            : "Order cancelled"
+
       toast.add({
-        title: status === "accepted" ? "Order accepted" : "Order rejected",
+        title: label,
         description:
           status === "accepted"
             ? `${order.customerName}'s order for “${order.itemName}” was accepted.`
-            : `${order.customerName}'s order for “${order.itemName}” was rejected.`,
+            : status === "completed"
+              ? `${order.customerName}'s order for “${order.itemName}” was completed.`
+              : `${order.customerName}'s order for “${order.itemName}” was cancelled.`,
         type: "success",
       })
     } catch (error) {
@@ -277,25 +305,23 @@ export function CustomerOrders() {
         return
       }
 
-      // The row was removed or already decided elsewhere: refresh so the queue
-      // matches the server instead of letting the vendor retry a stale action.
       if (
         error instanceof ApiError &&
-        (error.status === 404 || error.code === "ORDER_ALREADY_DECIDED")
+        (error.status === 404 ||
+          error.code === "ORDER_ALREADY_DECIDED" ||
+          error.code === "INVALID_STATUS_TRANSITION")
       ) {
         resync()
       }
 
       const message = errorMessage(
         error,
-        status === "accepted"
-          ? "Could not accept this order. Please try again."
-          : "Could not reject this order. Please try again."
+        "Could not update this order. Please try again."
       )
 
       setActionError(message)
       toast.add({
-        title: status === "accepted" ? "Order not accepted" : "Order not rejected",
+        title: "Order not updated",
         description: message,
         type: "error",
       })
@@ -434,7 +460,7 @@ export function CustomerOrders() {
                       className="mt-0.5 truncate text-sm text-muted-foreground"
                       title={order.itemName}
                     >
-                      {order.itemName}
+                      {order.quantity} × {order.itemName}
                     </p>
                   </div>
                   <time
@@ -459,11 +485,18 @@ export function CustomerOrders() {
                 ) : null}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <Badge
-                    className={`h-6 rounded-full px-2.5 text-xs font-semibold ${status.className}`}
-                  >
-                    {status.label}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      className={`h-6 rounded-full px-2.5 text-xs font-semibold ${status.className}`}
+                    >
+                      {status.label}
+                    </Badge>
+                    {order.totalAmount !== null ? (
+                      <span className="text-xs font-semibold text-foreground">
+                        {formatPrice(order.totalAmount)}
+                      </span>
+                    ) : null}
+                  </div>
                   <OrderActions
                     order={order}
                     busy={actionsBusy}
@@ -480,22 +513,22 @@ export function CustomerOrders() {
           <Table className="min-w-0 table-fixed">
             <TableHeader>
               <TableRow className="border-b border-border/70 hover:bg-transparent">
-                <TableHead className="h-10 w-[16%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
+                <TableHead className="h-10 w-[15%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
                   Customer
                 </TableHead>
-                <TableHead className="h-10 w-[18%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
+                <TableHead className="h-10 w-[21%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
                   Item
                 </TableHead>
+                <TableHead className="h-10 w-[11%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
+                  Delivery
+                </TableHead>
                 <TableHead className="h-10 w-[10%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
-                  Date
+                  Total
                 </TableHead>
-                <TableHead className="h-10 w-[16%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
-                  Address
-                </TableHead>
-                <TableHead className="h-10 w-[13%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
+                <TableHead className="h-10 w-[12%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
                   Status
                 </TableHead>
-                <TableHead className="h-10 w-[27%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
+                <TableHead className="h-10 w-[31%] px-4 text-xs font-semibold text-muted-foreground sm:px-5">
                   Action
                 </TableHead>
               </TableRow>
@@ -526,7 +559,7 @@ export function CustomerOrders() {
                         className="block truncate text-[0.95rem] text-foreground"
                         title={order.itemName}
                       >
-                        {order.itemName}
+                        {order.quantity} × {order.itemName}
                       </span>
                       {order.message ? (
                         <span
@@ -547,13 +580,10 @@ export function CustomerOrders() {
                       </time>
                     </TableCell>
 
-                    <TableCell className="px-4 py-2.5 sm:px-5">
-                      <span
-                        className="block truncate text-[0.95rem] text-muted-foreground"
-                        title={order.deliveryAddress}
-                      >
-                        {order.deliveryAddress}
-                      </span>
+                    <TableCell className="px-4 py-2.5 text-[0.95rem] font-semibold whitespace-nowrap tabular-nums sm:px-5">
+                      {order.totalAmount !== null
+                        ? formatPrice(order.totalAmount)
+                        : "—"}
                     </TableCell>
 
                     <TableCell className="px-4 py-2.5 sm:px-5">

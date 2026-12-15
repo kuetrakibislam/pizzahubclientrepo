@@ -1,38 +1,31 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import {
   ChartColumnIcon,
+  ChevronLeftIcon,
   ClipboardListIcon,
-  CreditCardIcon,
+  LogOutIcon,
   MenuIcon,
   PizzaIcon,
   PlusIcon,
   ReceiptTextIcon,
+  SparklesIcon,
   StoreIcon,
+  UserCheckIcon,
   UserRoundIcon,
   UsersIcon,
   WalletIcon,
 } from "lucide-react"
 import { cn } from "cn"
 
+import { PizzaMark } from "@/components/layout/pizza-mark"
+import { ThemeMenu } from "@/components/layout/theme-menu"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import {
   Sheet,
   SheetContent,
@@ -41,14 +34,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { PizzaMark } from "@/components/layout/pizza-mark"
+import { Spinner } from "@/components/ui/spinner"
+import { signOut } from "@/lib/auth-client"
 
-import { AddMenuItemForm } from "./add-menu-item-form"
-import { CustomerOrders } from "./customer-orders"
-import { ManageMenuItems } from "./manage-menu-items"
-import { ManageUsers } from "./manage-users"
-import { MyMenuItems } from "./my-menu-items"
-import { MyOrders } from "./my-orders"
+import { useDashboard, type DashboardUser } from "./dashboard-context"
 import {
   dashboardNav,
   roleLabels,
@@ -64,58 +53,86 @@ const sectionIcons: Record<DashboardSection, typeof ChartColumnIcon> = {
   "my-menu-items": PizzaIcon,
   "add-menu-item": PlusIcon,
   "customer-orders": ClipboardListIcon,
-  subscriptions: CreditCardIcon,
+  premium: SparklesIcon,
   "manage-users": UsersIcon,
-  "manage-menu-items": StoreIcon,
+  "manage-vendors": StoreIcon,
+  "manage-customers": UserCheckIcon,
+  "manage-menu-items": PizzaIcon,
+  "manage-orders": ClipboardListIcon,
   transactions: WalletIcon,
 }
 
-const overviewStats: Record<
-  DashboardRole,
-  { label: string; value: string }[]
-> = {
-  customer: [
-    { label: "Orders placed", value: "0" },
-    { label: "Favourite shops", value: "0" },
-    { label: "Saved addresses", value: "0" },
-  ],
-  vendor: [
-    { label: "Menu items", value: "0" },
-    { label: "Customer orders", value: "0" },
-    { label: "Active plan", value: "None" },
-  ],
-  admin: [
-    { label: "Total users", value: "0" },
-    { label: "Menu items", value: "0" },
-    { label: "Transactions", value: "0" },
-  ],
+function initials(name: string) {
+  const value = name.trim()
+  if (!value) return "PH"
+  return value
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("")
 }
 
 function SidebarPanel({
   role,
   active,
+  collapsed,
   onSelect,
+  onToggle,
+  user,
+  onSignOut,
+  signingOut,
 }: {
   role: DashboardRole
   active: DashboardSection
+  collapsed: boolean
   onSelect: (section: DashboardSection) => void
+  onToggle?: () => void
+  user: DashboardUser
+  onSignOut: () => void
+  signingOut: boolean
 }) {
   return (
-    <div className="flex h-full flex-col px-4 py-6">
-      <Link
-        href="/"
-        aria-label="PizzaHub home"
-        className="flex items-center gap-2 px-2"
+    <div className="flex h-full min-h-0 flex-col px-3 py-4">
+      <div
+        className={cn(
+          "flex items-center gap-2 px-1",
+          collapsed ? "justify-center" : "justify-between"
+        )}
       >
-        <PizzaMark className="size-8" />
-        <span className="text-lg font-extrabold tracking-tight text-[#f0a63b]">
-          PizzaHub
-        </span>
-      </Link>
+        <Link
+          href="/"
+          aria-label="PizzaHub home"
+          className="flex items-center gap-2"
+        >
+          <PizzaMark className="size-8 shrink-0" />
+          {!collapsed ? (
+            <span className="text-lg font-extrabold tracking-tight text-white">
+              PizzaHub
+            </span>
+          ) : null}
+        </Link>
 
-      <nav aria-label="Dashboard sections" className="mt-10 flex flex-col gap-1">
+        {onToggle ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <ChevronLeftIcon
+              className={cn("size-4 transition-transform", collapsed && "rotate-180")}
+            />
+          </button>
+        ) : null}
+      </div>
+
+      <nav
+        aria-label="Dashboard sections"
+        className="mt-6 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
+      >
         {dashboardNav[role].map((item) => {
           const isActive = item.value === active
+          const Icon = sectionIcons[item.value]
 
           return (
             <button
@@ -123,146 +140,78 @@ function SidebarPanel({
               type="button"
               onClick={() => onSelect(item.value)}
               aria-current={isActive ? "page" : undefined}
+              title={collapsed ? item.label : undefined}
               className={cn(
-                "w-full rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+                collapsed && "justify-center px-0",
                 isActive
                   ? "bg-brand font-semibold text-brand-foreground shadow-sm"
                   : "font-medium text-[#d8ccc4] hover:bg-white/10 hover:text-white"
               )}
             >
-              {item.label}
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              {!collapsed ? <span className="truncate">{item.label}</span> : null}
             </button>
           )
         })}
       </nav>
-    </div>
-  )
-}
 
-function OverviewContent({
-  role,
-  userName,
-}: {
-  role: DashboardRole
-  userName: string
-}) {
-  const firstName = userName.split(" ")[0] || "there"
+      <div
+        className={cn(
+          "mt-3 border-t border-white/10 pt-3",
+          collapsed ? "flex flex-col items-center gap-2" : "space-y-2"
+        )}
+      >
+        {collapsed ? (
+          <Avatar size="sm" className="ring-2 ring-white/20">
+            {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
+            <AvatarFallback className="bg-brand text-[0.65rem] font-bold text-white">
+              {initials(user.name)}
+            </AvatarFallback>
+          </Avatar>
+        ) : (
+          <div className="flex items-center gap-2.5 rounded-lg bg-white/5 px-2.5 py-2">
+            <Avatar size="sm" className="ring-1 ring-white/20">
+              {user.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
+              <AvatarFallback className="bg-brand text-[0.65rem] font-bold text-white">
+                {initials(user.name)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-white">
+                {user.name}
+              </p>
+              <p className="truncate text-[0.68rem] text-[#b9a89d]">
+                {user.email}
+              </p>
+            </div>
+          </div>
+        )}
 
-  return (
-    <div className="mt-6 space-y-4">
-      <Card className="bg-[linear-gradient(120deg,#7c1d14_0%,#b1361c_58%,#e8861e_100%)] py-0 text-white ring-0">
-        <CardHeader className="gap-1.5 py-6">
-          <CardTitle className="text-xl font-extrabold sm:text-2xl">
-            Welcome back, {firstName}!
-          </CardTitle>
-          <CardDescription className="text-white/80">
-            You&apos;re signed in as a {roleLabels[role].toLowerCase()}. Choose a
-            section from the menu to get started.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        {overviewStats[role].map((stat) => (
-          <Card key={stat.label}>
-            <CardHeader className="gap-1">
-              <CardDescription className="text-xs font-semibold tracking-wide uppercase">
-                {stat.label}
-              </CardDescription>
-              <CardTitle className="text-3xl font-extrabold">
-                {stat.value}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
-
-      <p className="text-xs text-muted-foreground">
-        Live totals will appear here once dashboard data is connected.
-      </p>
-    </div>
-  )
-}
-
-function SectionContent({
-  role,
-  section,
-  userName,
-  onSelect,
-}: {
-  role: DashboardRole
-  section: DashboardSection
-  userName: string
-  onSelect: (section: DashboardSection) => void
-}) {
-  if (section === "overview") {
-    return <OverviewContent role={role} userName={userName} />
-  }
-
-  if (section === "add-menu-item") {
-    return <AddMenuItemForm />
-  }
-
-  if (section === "my-menu-items") {
-    return <MyMenuItems onAddItem={() => onSelect("add-menu-item")} />
-  }
-
-  if (section === "my-orders") {
-    return <MyOrders />
-  }
-
-  if (section === "customer-orders") {
-    return <CustomerOrders />
-  }
-
-  if (section === "manage-users") {
-    return <ManageUsers />
-  }
-
-  if (section === "manage-menu-items") {
-    return <ManageMenuItems />
-  }
-
-  const copy = sectionCopy[section]
-  const Icon = sectionIcons[section]
-
-  return (
-    <Card className="mt-6 items-center justify-center py-14">
-      <Empty className="border-0">
-        <EmptyMedia
-          variant="icon"
-          className="size-12 rounded-full bg-brand/10 text-brand"
+        <button
+          type="button"
+          onClick={onSignOut}
+          disabled={signingOut}
+          title="Sign out"
+          className={cn(
+            "flex items-center gap-2 rounded-lg text-sm font-medium text-[#d8ccc4] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-60",
+            collapsed ? "size-9 justify-center" : "w-full px-3 py-2"
+          )}
         >
-          <Icon className="size-5" />
-        </EmptyMedia>
-        <EmptyHeader>
-          <EmptyTitle className="text-base font-semibold">
-            {copy.emptyTitle}
-          </EmptyTitle>
-          <EmptyDescription>{copy.emptyDescription}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    </Card>
+          {signingOut ? <Spinner /> : <LogOutIcon className="size-4" />}
+          {!collapsed ? "Sign out" : null}
+        </button>
+      </div>
+    </div>
   )
 }
 
-export function DashboardShell({
-  role,
-  user,
-}: {
-  role: DashboardRole
-  user: { name: string; email: string }
-}) {
-  const searchParams = useSearchParams()
-  const [active, setActive] = useState<DashboardSection>(() => {
-    const requested = searchParams.get("section")
-    const isAllowed = dashboardNav[role].some(
-      (item) => item.value === requested
-    )
-
-    return isAllowed ? (requested as DashboardSection) : "overview"
-  })
+export function DashboardShell({ children }: { children: ReactNode }) {
+  const { role, user, active, setActive } = useDashboard()
+  const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
 
   const copy = sectionCopy[active]
 
@@ -279,95 +228,136 @@ export function DashboardShell({
     window.history.replaceState(null, "", url)
   }
 
+  async function handleSignOut() {
+    if (signingOut) return
+    setSigningOut(true)
+    try {
+      await signOut()
+    } finally {
+      router.replace("/")
+      router.refresh()
+    }
+  }
+
   return (
-    <div className="min-h-dvh bg-cream lg:py-4">
-      <div className="mx-auto flex min-h-dvh w-full max-w-[1500px] items-stretch gap-6 lg:min-h-[calc(100dvh-2rem)] lg:px-4">
-        <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] w-60 shrink-0 self-start lg:block xl:w-64">
-          <div className="h-full rounded-xl bg-[#3a2a22] shadow-[0_18px_36px_rgba(58,42,34,0.25)]">
-            <SidebarPanel
-              role={role}
-              active={active}
-              onSelect={selectSection}
-            />
-          </div>
+    <div className="min-h-dvh bg-cream">
+      <div className="mx-auto flex w-full max-w-[1600px] items-stretch">
+        <aside
+          className={cn(
+            "sticky top-0 z-40 hidden h-dvh shrink-0 self-start bg-[#2f211a] shadow-[18px_0_40px_-32px_rgba(47,33,26,0.8)] transition-[width] duration-200 lg:block",
+            collapsed ? "w-[5.25rem]" : "w-64"
+          )}
+        >
+          <SidebarPanel
+            role={role}
+            active={active}
+            collapsed={collapsed}
+            onSelect={selectSection}
+            onToggle={() => setCollapsed((value) => !value)}
+            user={user}
+            onSignOut={handleSignOut}
+            signingOut={signingOut}
+          />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border/60 bg-cream/95 px-4 py-3 backdrop-blur lg:hidden">
-            <Link
-              href="/"
-              aria-label="PizzaHub home"
-              className="flex items-center gap-2"
-            >
-              <PizzaMark className="size-7" />
-              <span className="text-lg font-extrabold tracking-tight text-brand">
-                PizzaHub
-              </span>
-            </Link>
+          <header className="sticky top-0 z-30 border-b border-border/60 bg-cream/95 backdrop-blur">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+              <div className="flex min-w-0 items-center gap-2">
+                <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                  <SheetTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="rounded-full lg:hidden"
+                      />
+                    }
+                    aria-label="Open dashboard menu"
+                  >
+                    <MenuIcon className="size-5" />
+                  </SheetTrigger>
 
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="rounded-full"
-                  />
-                }
-                aria-label="Open dashboard menu"
-              >
-                <MenuIcon className="size-5" />
-              </SheetTrigger>
+                  <SheetContent
+                    side="left"
+                    className="w-[min(88vw,18rem)] gap-0 border-none bg-[#2f211a] p-0 text-[#e8ded7]"
+                  >
+                    <SheetHeader className="sr-only">
+                      <SheetTitle>Dashboard menu</SheetTitle>
+                      <SheetDescription>
+                        Choose which section of your dashboard to view.
+                      </SheetDescription>
+                    </SheetHeader>
+                    <SidebarPanel
+                      role={role}
+                      active={active}
+                      collapsed={false}
+                      onSelect={selectSection}
+                      user={user}
+                      onSignOut={handleSignOut}
+                      signingOut={signingOut}
+                    />
+                  </SheetContent>
+                </Sheet>
 
-              <SheetContent
-                side="left"
-                className="w-[min(88vw,18rem)] gap-0 border-none bg-[#3a2a22] p-0 text-[#e8ded7]"
-              >
-                <SheetHeader className="sr-only">
-                  <SheetTitle>Dashboard menu</SheetTitle>
-                  <SheetDescription>
-                    Choose which section of your dashboard to view.
-                  </SheetDescription>
-                </SheetHeader>
-
-                <SidebarPanel
-                  role={role}
-                  active={active}
-                  onSelect={selectSection}
-                />
-              </SheetContent>
-            </Sheet>
-          </header>
-
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-2 lg:py-8">
-            <div className="mx-auto w-full max-w-5xl">
-              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[0.7rem] font-bold tracking-[0.2em] text-brand uppercase">
+                  <p className="hidden text-[0.68rem] font-bold tracking-[0.2em] text-brand uppercase sm:block">
                     {roleLabels[role]} dashboard
                   </p>
-                  <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                  <h1 className="truncate text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
                     {copy.title}
                   </h1>
-                  <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-                    {copy.description}
-                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <ThemeMenu className="hidden sm:flex" />
+
+                <div className="hidden items-center gap-2 rounded-full border border-border/70 bg-background/60 py-1 pr-3 pl-1 md:flex">
+                  <Avatar size="sm">
+                    {user.image ? (
+                      <AvatarImage src={user.image} alt={user.name} />
+                    ) : null}
+                    <AvatarFallback className="bg-brand/10 text-[0.65rem] font-bold text-brand">
+                      {initials(user.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 max-w-40">
+                    <p className="truncate text-xs font-semibold">{user.name}</p>
+                    <p className="truncate text-[0.65rem] text-muted-foreground">
+                      {user.email}
+                    </p>
+                  </div>
                 </div>
 
                 <Badge
                   variant="outline"
-                  className="h-7 shrink-0 rounded-full border-brand/30 bg-brand/5 px-3 text-xs font-semibold text-brand"
+                  className="h-7 rounded-full border-brand/30 bg-brand/5 px-2.5 text-xs font-semibold text-brand"
                 >
                   {roleLabels[role]}
+                  {role === "vendor" && user.premium ? " · Premium" : ""}
                 </Badge>
               </div>
+            </div>
+          </header>
 
-              <SectionContent
-                role={role}
-                section={active}
-                userName={user.name}
-                onSelect={selectSection}
-              />
+          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <div className="mx-auto w-full max-w-6xl">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                    {copy.title}
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-sm text-muted-foreground sm:text-base">
+                    {copy.description}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 sm:hidden">
+                  <ThemeMenu />
+                </div>
+              </div>
+
+              {children}
             </div>
           </main>
         </div>

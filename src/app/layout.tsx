@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { themeInitScript } from "@/lib/theme";
-import { Footer } from "@/components/layout/footer";
-import { Navbar } from "@/components/layout/navbar";
 import { Toaster } from "@/components/ui/toast";
 
 const geistSans = Geist({
@@ -30,15 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-full flex flex-col">
-        <Toaster>
-          <Navbar />
-          <main>
-            {children}
-          </main>
-          <Footer />
-        </Toaster>
-        </body>
+      <body className="min-h-full">
+        <Toaster timeout={4000}>{children}</Toaster>
+      </body>
     </html>
   );
 }

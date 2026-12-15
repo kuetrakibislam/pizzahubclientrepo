@@ -152,7 +152,7 @@ function OrderAction({
   onOpen: (order: CustomerOrder) => void
 }) {
   // Cancelling stops the moment a vendor accepts the order; accepted,
-  // rejected and cancelled orders only offer their details.
+  // completed and cancelled orders only offer their details.
   return order.status === "pending" ? (
     <CancelButton order={order} onCancel={onCancel} />
   ) : (
@@ -426,6 +426,7 @@ export function MyOrders() {
         </Empty>
         <div className="mt-5 flex justify-center">
           <Button
+            nativeButton={false}
             render={<Link href="/menu" />}
             className="h-9 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
           >
@@ -474,7 +475,7 @@ export function MyOrders() {
                       className="truncate text-sm font-semibold text-foreground"
                       title={order.itemName}
                     >
-                      {order.itemName}
+                      {order.quantity} × {order.itemName}
                     </p>
                     <p
                       className="mt-0.5 truncate text-xs text-muted-foreground"
@@ -539,7 +540,7 @@ export function MyOrders() {
                         className="block truncate text-[0.95rem] font-medium text-foreground"
                         title={order.itemName}
                       >
-                        {order.itemName}
+                        {order.quantity} × {order.itemName}
                       </span>
                     </div>
                   </TableCell>
@@ -621,25 +622,34 @@ export function MyOrders() {
                   </DetailsRow>
                 ) : null}
                 {detailsTarget.itemPrice !== null ? (
-                  <DetailsRow label="Price">
+                  <DetailsRow label="Unit price">
                     {formatPrice(detailsTarget.itemPrice)}
+                  </DetailsRow>
+                ) : null}
+                <DetailsRow label="Quantity">
+                  {detailsTarget.quantity}
+                </DetailsRow>
+                {detailsTarget.totalAmount !== null ? (
+                  <DetailsRow label="Total">
+                    <span className="font-semibold">
+                      {formatPrice(detailsTarget.totalAmount)}
+                    </span>
                   </DetailsRow>
                 ) : null}
                 <DetailsRow label="Placed">
                   {formatOrderTimestamp(detailsTarget.createdAt)}
                 </DetailsRow>
-                {detailsTarget.cancelledAt ? (
+                {detailsTarget.completedAt ? (
+                  <DetailsRow label="Completed">
+                    {formatOrderTimestamp(detailsTarget.completedAt)}
+                  </DetailsRow>
+                ) : detailsTarget.cancelledAt ? (
                   <DetailsRow label="Cancelled">
                     {formatOrderTimestamp(detailsTarget.cancelledAt)}
                   </DetailsRow>
                 ) : detailsTarget.status === "accepted" &&
                   detailsTarget.decidedAt ? (
                   <DetailsRow label="Accepted">
-                    {formatOrderTimestamp(detailsTarget.decidedAt)}
-                  </DetailsRow>
-                ) : detailsTarget.status === "rejected" &&
-                  detailsTarget.decidedAt ? (
-                  <DetailsRow label="Rejected">
                     {formatOrderTimestamp(detailsTarget.decidedAt)}
                   </DetailsRow>
                 ) : null}

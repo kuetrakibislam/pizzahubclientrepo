@@ -10,10 +10,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function DashboardPage() {
+/**
+ * Dashboard shell. It renders its own sidebar and header, so the public
+ * navbar/footer never leak into dashboard routes.
+ */
+export default function DashboardLayout({
+  children,
+}: LayoutProps<"/dashboard">) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
-      <DashboardGate />
+      <DashboardGate>{children}</DashboardGate>
     </Suspense>
   )
 }

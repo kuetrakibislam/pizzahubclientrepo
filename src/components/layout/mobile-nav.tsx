@@ -49,6 +49,7 @@ export function MobileNav() {
     // A full document load clears the client router cache and every page
     // state preserved by Activity, so the next sign-in starts from scratch.
     if (pathname.startsWith("/dashboard")) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full reload, see above
       window.location.assign("/sign-in")
       return
     }

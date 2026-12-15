@@ -5,6 +5,7 @@ import Link from "next/link"
 import {
   ArrowUpDownIcon,
   BeefIcon,
+  CircleDollarSignIcon,
   CroissantIcon,
   IceCreamConeIcon,
   LeafIcon,
@@ -47,10 +48,13 @@ import {
 import {
   CATEGORY_OPTIONS,
   MENU_PAGE_SIZE,
+  PRICE_OPTIONS,
   SORT_OPTIONS,
   discountPercent,
+  matchesPrice,
   type MenuFilters,
   type MenuItem,
+  type MenuPriceFilter,
   type MenuSort,
 } from "@/lib/menu"
 
@@ -78,11 +82,17 @@ const sortSelectItems = SORT_OPTIONS.map((option) => ({
   label: option.label,
 }))
 
+const priceSelectItems = PRICE_OPTIONS.map((option) => ({
+  value: option.value,
+  label: option.label,
+}))
+
 function buildUrl(filters: MenuFilters) {
   const params = new URLSearchParams()
   if (filters.search.trim()) params.set("search", filters.search.trim())
   if (filters.category !== "all") params.set("category", filters.category)
   if (filters.location !== "all") params.set("location", filters.location)
+  if (filters.price !== "all") params.set("price", filters.price)
   if (filters.sort !== "price-asc") params.set("sort", filters.sort)
   if (filters.page > 1) params.set("page", String(filters.page))
   if (filters.premium) params.set("premium", "1")
@@ -147,6 +157,7 @@ export function MenuBrowser({ items, error, initialFilters }: MenuBrowserProps) 
       search: "",
       category: "all",
       location: "all",
+      price: "all",
       sort: "price-asc",
       page: 1,
       premium: false,
@@ -169,6 +180,7 @@ export function MenuBrowser({ items, error, initialFilters }: MenuBrowserProps) 
     if (filters.location !== "all" && item.location !== filters.location) {
       return false
     }
+    if (!matchesPrice(item.price, filters.price)) return false
     if (filters.premium && discountPercent(item) === null) return false
     return true
   })
@@ -187,6 +199,7 @@ export function MenuBrowser({ items, error, initialFilters }: MenuBrowserProps) 
     Boolean(filters.search.trim()) ||
     filters.category !== "all" ||
     filters.location !== "all" ||
+    filters.price !== "all" ||
     filters.sort !== "price-asc" ||
     filters.premium ||
     filters.page > 1
@@ -226,7 +239,7 @@ export function MenuBrowser({ items, error, initialFilters }: MenuBrowserProps) 
           </p>
 
           <div className="mt-5 rounded-2xl bg-white p-2 text-foreground shadow-[0_22px_50px_-24px_rgba(43,24,16,0.65)] ring-1 ring-black/5 sm:p-2.5">
-            <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
               <div className="relative flex h-11 items-center gap-2.5 rounded-lg border border-input bg-background px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30">
                 <SearchIcon
                   className="size-4 shrink-0 text-muted-foreground"
@@ -314,6 +327,41 @@ export function MenuBrowser({ items, error, initialFilters }: MenuBrowserProps) 
                     </SelectTrigger>
                     <SelectContent align="start">
                       {locationSelectItems.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex h-11 items-center gap-2 rounded-lg border border-input bg-background pr-1 pl-3">
+                <CircleDollarSignIcon
+                  className="size-4 shrink-0 text-brand"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="menu-price" className="sr-only">
+                    Filter by price
+                  </label>
+                  <Select
+                    items={priceSelectItems}
+                    value={filters.price}
+                    onValueChange={(value) =>
+                      updateFilters({
+                        price: (value as MenuPriceFilter | null) ?? "all",
+                      })
+                    }
+                  >
+                    <SelectTrigger
+                      id="menu-price"
+                      className="h-9 w-full border-0 bg-transparent px-0 text-sm font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="start">
+                      {priceSelectItems.map((option) => (
                         <SelectItem key={option.value} value={option.value}>
                           {option.label}
                         </SelectItem>

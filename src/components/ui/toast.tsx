@@ -137,19 +137,28 @@ function ToastIcon({ type }: { type: string | undefined }) {
 
   if (type === "success") {
     icon = (
-      <CircleCheckIcon aria-hidden="true" />
+      <CircleCheckIcon
+        className="text-emerald-600 dark:text-emerald-400"
+        aria-hidden="true"
+      />
     )
   }
 
   if (type === "info") {
     icon = (
-      <InfoIcon aria-hidden="true" />
+      <InfoIcon
+        className="text-sky-600 dark:text-sky-400"
+        aria-hidden="true"
+      />
     )
   }
 
   if (type === "warning") {
     icon = (
-      <TriangleAlertIcon aria-hidden="true" />
+      <TriangleAlertIcon
+        className="text-amber-600 dark:text-amber-400"
+        aria-hidden="true"
+      />
     )
   }
 
@@ -179,11 +188,30 @@ function ToastIcon({ type }: { type: string | undefined }) {
   )
 }
 
+function toastTone(type: string | undefined) {
+  switch (type) {
+    case "success":
+      return "border-emerald-600/25"
+    case "error":
+      return "border-destructive/30"
+    case "warning":
+      return "border-amber-500/30"
+    case "info":
+      return "border-sky-500/25"
+    default:
+      return undefined
+  }
+}
+
 function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager()
 
   return toasts.map((toastItem) => (
-    <Toast key={toastItem.id} toast={toastItem}>
+    <Toast
+      key={toastItem.id}
+      toast={toastItem}
+      className={toastTone(toastItem.type)}
+    >
       <ToastContent>
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">

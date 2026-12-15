@@ -36,6 +36,59 @@ type ApiFetchOptions = Omit<RequestInit, "headers"> & {
 }
 
 /**
+ * Uploads an image file to the Express server, which relays it to ImgBB using
+ * a server-only API key. The file is validated by the server (MIME type and a
+ * 5 MB limit) and the returned URL is what gets stored on the user document.
+ */
+export async function uploadImage(file: File): Promise<string> {
+  const form = new FormData()
+  form.append("image", file)
+
+  let response: Response
+
+  try {
+    response = await fetch(`${API_BASE_URL}/api/upload/image`, {
+      method: "POST",
+      body: form,
+    })
+  } catch {
+    throw new ApiError(
+      "We couldn't reach the image service. Please try again.",
+      503,
+      "NETWORK_ERROR"
+    )
+  }
+
+  const raw = await response.text()
+  let payload: unknown = null
+
+  if (raw) {
+    try {
+      payload = JSON.parse(raw)
+    } catch {
+      payload = null
+    }
+  }
+
+  const data =
+    payload && typeof payload === "object"
+      ? (payload as { message?: unknown; code?: unknown; url?: unknown })
+      : null
+
+  if (!response.ok || typeof data?.url !== "string") {
+    throw new ApiError(
+      typeof data?.message === "string"
+        ? data.message
+        : "The image could not be uploaded. Please try another file.",
+      response.status,
+      typeof data?.code === "string" ? data.code : null
+    )
+  }
+
+  return data.url
+}
+
+/**
  * Small fetch wrapper for protected Express endpoints. It attaches the Better
  * Auth JWT as a Bearer token and turns non-2xx responses into ApiError.
  */

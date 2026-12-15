@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { CircleAlertIcon, EyeIcon, EyeOffIcon } from "lucide-react"
@@ -31,11 +31,17 @@ export function SignInForm({
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<"email" | "google" | null>(null)
+  // Guards against two submit events landing before React re-renders the
+  // disabled button (for example a double click or held Enter key).
+  const submittingRef = useRef(false)
 
   const isPending = pending !== null
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    if (submittingRef.current) return
+
     setError(null)
 
     const trimmedEmail = email.trim()
@@ -50,43 +56,70 @@ export function SignInForm({
       return
     }
 
+    submittingRef.current = true
     setPending("email")
 
-    const { error: authError } = await signIn.email({
-      email: trimmedEmail,
-      password,
-    })
+    try {
+      const { error: authError } = await signIn.email({
+        email: trimmedEmail,
+        password,
+      })
 
-    if (authError) {
-      setError(
-        authError.message ?? "Those details didn't match. Please try again."
-      )
+      if (authError) {
+        setError(
+          authError.message ?? "Those details didn't match. Please try again."
+        )
+        return
+      }
+
+      // Cache Components keeps this page mounted after navigating away, so
+      // clear the form before leaving. Returning here (for example after
+      // signing out) then shows an idle sign-in form instead of a stuck
+      // "Signing in…" one with disabled fields.
+      setEmail("")
+      setPassword("")
+
+      // The dashboard gate re-checks the session with the server before it
+      // renders or redirects, so a stale client snapshot cannot bounce the
+      // user back here. Redirect only after Better Auth reported success.
+      router.push(callbackUrl ?? "/dashboard")
+    } catch {
+      setError("We couldn't sign you in. Please try again.")
+    } finally {
       setPending(null)
-      return
+      submittingRef.current = false
     }
-
-    // Cache Components keeps this page mounted after navigating away, so clear
-    // the form and pending state first. Returning here (for example after
-    // signing out) then shows an idle sign-in form instead of a stuck
-    // "Signing in…" one with disabled fields.
-    setEmail("")
-    setPassword("")
-    setPending(null)
-    router.push(callbackUrl ?? "/dashboard")
   }
 
   async function handleGoogleSignIn() {
+    if (submittingRef.current) return
+
+    submittingRef.current = true
     setError(null)
     setPending("google")
 
-    const { error: authError } = await signIn.social({
-      provider: "google",
-      callbackURL: callbackUrl ?? "/",
-    })
+    // Better Auth runs on the Express origin, so an absolute callback URL is
+    // required to land back on the Next.js app after Google redirects.
+    const origin = window.location.origin
+    const target = callbackUrl?.startsWith("/") ? callbackUrl : "/dashboard"
 
-    if (authError) {
-      setError(authError.message ?? "Google sign in isn't available right now.")
+    try {
+      const { error: authError } = await signIn.social({
+        provider: "google",
+        callbackURL: `${origin}${target}`,
+      })
+
+      if (authError) {
+        setError(
+          authError.message ?? "Google sign in isn't available right now."
+        )
+        setPending(null)
+      }
+    } catch {
+      setError("Google sign in isn't available right now.")
       setPending(null)
+    } finally {
+      submittingRef.current = false
     }
   }
 

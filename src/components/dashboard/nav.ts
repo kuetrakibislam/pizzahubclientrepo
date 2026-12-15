@@ -7,9 +7,12 @@ export type DashboardSection =
   | "my-menu-items"
   | "add-menu-item"
   | "customer-orders"
-  | "subscriptions"
+  | "premium"
   | "manage-users"
+  | "manage-vendors"
+  | "manage-customers"
   | "manage-menu-items"
+  | "manage-orders"
   | "transactions"
 
 export type DashboardNavItem = {
@@ -28,14 +31,17 @@ export const dashboardNav: Record<DashboardRole, DashboardNavItem[]> = {
     { value: "my-menu-items", label: "My Menu Items" },
     { value: "add-menu-item", label: "Add Menu Item" },
     { value: "customer-orders", label: "Customer Orders" },
-    { value: "subscriptions", label: "Subscriptions" },
+    { value: "premium", label: "Vendor Premium" },
     { value: "profile-settings", label: "Profile Settings" },
   ],
   admin: [
     { value: "overview", label: "Overview" },
     { value: "manage-users", label: "Manage Users" },
+    { value: "manage-vendors", label: "Manage Vendors" },
+    { value: "manage-customers", label: "Manage Customers" },
     { value: "manage-menu-items", label: "Manage Menu Items" },
-    { value: "transactions", label: "Transactions" },
+    { value: "manage-orders", label: "Manage Orders" },
+    { value: "transactions", label: "Payments" },
   ],
 }
 
@@ -64,10 +70,9 @@ export const sectionCopy: Record<
   },
   "profile-settings": {
     title: "Profile Settings",
-    description: "Manage your account details and delivery preferences.",
-    emptyTitle: "Profile settings are coming soon",
-    emptyDescription:
-      "You'll be able to update your name, email, password and profile picture here.",
+    description: "Manage your account details and profile picture.",
+    emptyTitle: "",
+    emptyDescription: "",
   },
   "my-menu-items": {
     title: "My Menu Items",
@@ -89,33 +94,49 @@ export const sectionCopy: Record<
     emptyDescription:
       "New orders from customers will appear here as soon as they come in.",
   },
-  subscriptions: {
-    title: "Subscriptions",
-    description: "Manage your vendor plan, billing and renewal date.",
-    emptyTitle: "No active subscription",
-    emptyDescription:
-      "Vendor subscription details and payment history will be shown here.",
+  premium: {
+    title: "Vendor Premium",
+    description: "Unlock unlimited product creation with a one-time upgrade.",
+    emptyTitle: "",
+    emptyDescription: "",
   },
   "manage-users": {
     title: "Manage Users",
     description: "Review customer, vendor and admin accounts.",
-    emptyTitle: "User management is coming soon",
-    emptyDescription:
-      "This workspace will let you search, verify and manage every PizzaHub account.",
+    emptyTitle: "No users found",
+    emptyDescription: "Try a different search term or role filter.",
+  },
+  "manage-vendors": {
+    title: "Manage Vendors",
+    description: "Review vendor accounts, Premium status and catalogue size.",
+    emptyTitle: "No vendors found",
+    emptyDescription: "Vendors appear here once they create an account.",
+  },
+  "manage-customers": {
+    title: "Manage Customers",
+    description: "Review customer accounts and their order activity.",
+    emptyTitle: "No customers found",
+    emptyDescription: "Customers appear here once they create an account.",
   },
   "manage-menu-items": {
-    title: "Manage Menu Items",
-    description: "Approve, edit or remove menu items submitted by vendors.",
-    emptyTitle: "No menu items to review",
+    title: "Manage Products",
+    description: "Approve, edit or remove products submitted by vendors.",
+    emptyTitle: "No products to review",
     emptyDescription:
-      "Submitted menu items will queue up here for approval before going live.",
+      "Submitted products will queue up here for approval before going live.",
+  },
+  "manage-orders": {
+    title: "Manage Orders",
+    description: "Search every marketplace order and follow its status.",
+    emptyTitle: "No orders found",
+    emptyDescription: "Try a different status or search term.",
   },
   transactions: {
-    title: "Transactions",
-    description: "Track payouts, subscription charges and platform fees.",
-    emptyTitle: "No transactions yet",
+    title: "Payments",
+    description: "Track Vendor Premium payments verified through Stripe.",
+    emptyTitle: "No payments yet",
     emptyDescription:
-      "Payment and payout records will be listed here once transactions begin.",
+      "Verified Vendor Premium payments will be listed here.",
   },
 }
 

@@ -9,19 +9,17 @@ import { WhyChooseUs } from "@/components/home/why-choose-us";
 
 export default function Home() {
   return (
-    <div className="flex min-h-dvh flex-col bg-cream">
-      <main className="flex-1">
-        <HeroSection />
-        <DealCards />
-        <Suspense fallback={<FeaturedPizzasSkeleton />}>
-          <FeaturedPizzas />
-        </Suspense>
-        <Suspense fallback={<MenuCategoriesSkeleton />}>
-          <MenuCategories />
-        </Suspense>
-        <WhyChooseUs />
-        <HowItWorks />
-      </main>
+    <div className="bg-cream">
+      <HeroSection />
+      <DealCards />
+      <Suspense fallback={<FeaturedPizzasSkeleton />}>
+        <FeaturedPizzas />
+      </Suspense>
+      <Suspense fallback={<MenuCategoriesSkeleton />}>
+        <MenuCategories />
+      </Suspense>
+      <WhyChooseUs />
+      <HowItWorks />
     </div>
   );
 }

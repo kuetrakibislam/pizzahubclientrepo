@@ -45,6 +45,9 @@ type OrderResponse = {
   order: {
     id: string
     itemId: string
+    productName: string | null
+    quantity: number
+    totalAmount: number | null
     deliveryDate: string
     status: string
   }
@@ -61,12 +64,15 @@ export function MenuOrderForm({ item }: OrderFormProps) {
   const { data: session, isPending: sessionPending } = useSession()
 
   const [today] = useState(todayIsoDate)
+  const [quantity, setQuantity] = useState(1)
   const [deliveryDate, setDeliveryDate] = useState("")
   const [address, setAddress] = useState("")
   const [message, setMessage] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  const total = Math.round(item.price * quantity * 100) / 100
 
   const role = session?.user?.role
   const signedIn = Boolean(session?.user)
@@ -113,7 +119,8 @@ export function MenuOrderForm({ item }: OrderFormProps) {
       const data = await apiFetch<OrderResponse>("/api/orders", {
         method: "POST",
         body: JSON.stringify({
-          itemId: item.id,
+          productId: item.id,
+          quantity,
           deliveryDate,
           deliveryAddress: trimmedAddress,
           message: message.trim(),
@@ -125,7 +132,7 @@ export function MenuOrderForm({ item }: OrderFormProps) {
         : "Your order"
 
       setSuccess(
-        `${reference} was placed. The vendor will confirm it shortly.`
+        `${reference} was placed for ${data.order?.quantity ?? quantity} × ${item.name}. The vendor will confirm it shortly.`
       )
       setMessage("")
       toast.add({
@@ -169,20 +176,30 @@ export function MenuOrderForm({ item }: OrderFormProps) {
       </CardHeader>
 
       <CardContent className="px-5 py-5">
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-peach/70 px-3.5 py-3">
-          <span className="text-sm font-medium text-foreground/80">
-            Item price
-          </span>
-          <span className="flex items-baseline gap-2">
-            <span className="text-lg font-extrabold text-brand">
-              {formatPrice(item.price)}
+        <div className="space-y-2 rounded-lg bg-peach/70 px-3.5 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium text-foreground/80">
+              Unit price
             </span>
-            {item.originalPrice ? (
-              <span className="text-xs font-medium text-muted-foreground line-through">
-                {formatPrice(item.originalPrice)}
+            <span className="flex items-baseline gap-2">
+              <span className="text-lg font-extrabold text-brand">
+                {formatPrice(item.price)}
               </span>
-            ) : null}
-          </span>
+              {item.originalPrice ? (
+                <span className="text-xs font-medium text-muted-foreground line-through">
+                  {formatPrice(item.originalPrice)}
+                </span>
+              ) : null}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-brand/10 pt-2">
+            <span className="text-sm font-semibold text-foreground">
+              Order total
+            </span>
+            <span className="text-lg font-extrabold text-brand">
+              {formatPrice(total)}
+            </span>
+          </div>
         </div>
 
         {!item.available ? (
@@ -221,6 +238,66 @@ export function MenuOrderForm({ item }: OrderFormProps) {
 
         <form onSubmit={handleSubmit} className="mt-4">
           <FieldGroup className="gap-4">
+            <Field className="gap-1.5">
+              <FieldLabel
+                htmlFor="quantity"
+                className="gap-1.5 font-semibold"
+              >
+                <ShoppingBagIcon
+                  className="size-4 text-brand"
+                  aria-hidden="true"
+                />
+                Quantity
+              </FieldLabel>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Decrease quantity"
+                  onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                  disabled={disabled || quantity <= 1}
+                  className="h-11 w-11 rounded-lg text-lg font-bold"
+                >
+                  −
+                </Button>
+                <Input
+                  id="quantity"
+                  name="quantity"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={50}
+                  step={1}
+                  value={quantity}
+                  onChange={(event) => {
+                    const next = Number.parseInt(event.target.value, 10)
+                    setQuantity(
+                      Number.isFinite(next)
+                        ? Math.min(50, Math.max(1, next))
+                        : 1
+                    )
+                  }}
+                  disabled={disabled}
+                  className="h-11 w-20 rounded-lg px-3 text-center font-semibold"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Increase quantity"
+                  onClick={() => setQuantity((value) => Math.min(50, value + 1))}
+                  disabled={disabled || quantity >= 50}
+                  className="h-11 w-11 rounded-lg text-lg font-bold"
+                >
+                  +
+                </Button>
+                <span className="ml-1 text-sm text-muted-foreground">
+                  {formatPrice(total)}
+                </span>
+              </div>
+            </Field>
+
             <Field className="gap-1.5">
               <FieldLabel
                 htmlFor="delivery-date"
@@ -325,7 +402,7 @@ export function MenuOrderForm({ item }: OrderFormProps) {
               aria-hidden="true"
             />
             {signedIn
-              ? "Your order starts as pending and the vendor will accept or reject it."
+              ? "Your order starts as pending. The vendor will accept or cancel it, then mark it completed once delivered."
               : "You'll be asked to sign in before your order is sent to the kitchen."}
           </p>
         </form>

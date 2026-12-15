@@ -16,9 +16,9 @@ export const orderStatusMeta: Record<
     label: "Accepted",
     className: "bg-emerald-600 text-white hover:bg-emerald-600",
   },
-  rejected: {
-    label: "Rejected",
-    className: "bg-red-600 text-white hover:bg-red-600",
+  completed: {
+    label: "Completed",
+    className: "bg-sky-600 text-white hover:bg-sky-600",
   },
   cancelled: {
     label: "Cancelled",

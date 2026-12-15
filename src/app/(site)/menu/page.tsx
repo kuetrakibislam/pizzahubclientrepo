@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { MenuBrowser } from "@/components/menu/menu-browser"
 import { fetchMenuItems } from "@/lib/menu-server"
 import {
+  isMenuPrice,
   isMenuSort,
   normalizeCategory,
   type MenuFilters,
@@ -27,10 +28,12 @@ export default async function MenuPage({ searchParams }: PageProps<"/menu">) {
   const [params, menu] = await Promise.all([searchParams, fetchMenuItems()])
 
   const sortParam = firstValue(params.sort)
+  const priceParam = firstValue(params.price)
   const initialFilters: MenuFilters = {
     search: firstValue(params.search) ?? "",
     category: normalizeCategory(firstValue(params.category)),
     location: firstValue(params.location) ?? "all",
+    price: isMenuPrice(priceParam) ? priceParam : "all",
     sort: isMenuSort(sortParam) ? sortParam : "price-asc",
     page: parsePage(firstValue(params.page)),
     premium:

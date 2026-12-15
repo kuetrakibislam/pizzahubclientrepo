@@ -22,10 +22,13 @@ export type MenuItem = {
 
 export type MenuSort = "price-asc" | "price-desc" | "name-asc" | "newest"
 
+export type MenuPriceFilter = "all" | "under-10" | "10-20" | "20-30" | "over-30"
+
 export type MenuFilters = {
   search: string
   category: string
   location: string
+  price: MenuPriceFilter
   sort: MenuSort
   page: number
   premium: boolean
@@ -47,6 +50,14 @@ export const SORT_OPTIONS: { value: MenuSort; label: string }[] = [
   { value: "price-desc", label: "Price: High → Low" },
   { value: "name-asc", label: "Name: A → Z" },
   { value: "newest", label: "Newest" },
+]
+
+export const PRICE_OPTIONS: { value: MenuPriceFilter; label: string }[] = [
+  { value: "all", label: "Any price" },
+  { value: "under-10", label: "Under $10" },
+  { value: "10-20", label: "$10 – $20" },
+  { value: "20-30", label: "$20 – $30" },
+  { value: "over-30", label: "Over $30" },
 ]
 
 const CATEGORY_ALIASES: Record<string, string> = {
@@ -80,6 +91,29 @@ export function normalizeCategory(value: string | null | undefined) {
 
 export function isMenuSort(value: string | null | undefined): value is MenuSort {
   return SORT_OPTIONS.some((option) => option.value === value)
+}
+
+export function isMenuPrice(
+  value: string | null | undefined
+): value is MenuPriceFilter {
+  return PRICE_OPTIONS.some((option) => option.value === value)
+}
+
+/** Applies the price-range chip to a menu item price. */
+export function matchesPrice(price: number, filter: MenuPriceFilter) {
+  switch (filter) {
+    case "under-10":
+      return price < 10
+    case "10-20":
+      return price >= 10 && price < 20
+    case "20-30":
+      return price >= 20 && price < 30
+    case "over-30":
+      return price >= 30
+    case "all":
+    default:
+      return true
+  }
 }
 
 export function categoryLabel(value: string) {

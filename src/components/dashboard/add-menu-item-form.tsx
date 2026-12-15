@@ -1,10 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import {
   CircleAlertIcon,
-  CircleCheckIcon,
   ImagePlusIcon,
   PlusIcon,
   RotateCcwIcon,
@@ -40,7 +39,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { PizzaMark } from "@/components/layout/pizza-mark"
 
-import { ApiError, apiFetch } from "@/lib/api"
+import { ApiError, apiFetch, uploadImage } from "@/lib/api"
 import type { MenuItem } from "@/lib/menu"
 
 const categories = ["Classic", "Vegetarian", "Meat Lovers", "Gourmet", "Sides", "Desserts"] as const
@@ -58,7 +57,13 @@ function formatPrice(value: string) {
   return Number.isFinite(parsed) && parsed > 0 ? `$${parsed.toFixed(2)}` : "$0.00"
 }
 
-export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
+export function AddMenuItemForm({
+  item,
+  onCreated,
+}: {
+  item?: MenuItem | null
+  onCreated?: () => void
+}) {
   const router = useRouter()
   const isEdit = Boolean(item)
 
@@ -75,9 +80,11 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
   )
   const [description, setDescription] = useState(item?.description ?? "")
   const [imageUrl, setImageUrl] = useState(item?.imageUrl ?? "")
-  const [imageFile, setImageFile] = useState<{ name: string; url: string } | null>(
-    item?.imageFileName ? { name: item.imageFileName, url: "" } : null
+  const [imageFileName, setImageFileName] = useState(
+    item?.imageFileName ?? ""
   )
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [imageError, setImageError] = useState<string | null>(null)
   const [prepTime, setPrepTime] = useState(initialPrepTime)
   const [available, setAvailable] = useState(item?.available ?? true)
   const [vegetarian, setVegetarian] = useState(item?.vegetarian ?? false)
@@ -90,21 +97,11 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
     price?: string
     originalPrice?: string
   }>({})
-  const [submittedName, setSubmittedName] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [fileInputKey, setFileInputKey] = useState(0)
-  const imageObjectUrlRef = useRef<string | null>(null)
 
-  useEffect(() => {
-    return () => {
-      if (imageObjectUrlRef.current) {
-        URL.revokeObjectURL(imageObjectUrlRef.current)
-      }
-    }
-  }, [])
-
-  const previewSrc = imageFile?.url || imageUrl.trim()
+  const previewSrc = imageUrl.trim()
   const parsedPrice = parsePrice(price)
   const parsedOriginalPrice = parsePrice(originalPrice)
   const hasDiscount =
@@ -125,28 +122,50 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
     setTagInput("")
   }
 
-  function revokeImageObjectUrl() {
-    if (imageObjectUrlRef.current) {
-      URL.revokeObjectURL(imageObjectUrlRef.current)
-      imageObjectUrlRef.current = null
-    }
-  }
-
-  function selectImageFile(file: File | undefined) {
-    revokeImageObjectUrl()
-
+  async function selectImageFile(file: File | undefined) {
     if (!file) {
-      setImageFile(null)
+      setImageFileName("")
       return
     }
 
-    const url = URL.createObjectURL(file)
-    imageObjectUrlRef.current = url
-    setImageFile({ name: file.name, url })
+    if (!file.type.startsWith("image/")) {
+      const message = "Please choose a JPG, PNG, WEBP or GIF image."
+      setImageError(message)
+      toast.add({ title: "Photo not uploaded", description: message, type: "error" })
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      const message = "Photos must be smaller than 5 MB."
+      setImageError(message)
+      toast.add({ title: "Photo not uploaded", description: message, type: "error" })
+      return
+    }
+
+    setUploadingImage(true)
+    setImageError(null)
+
+    try {
+      const url = await uploadImage(file)
+      setImageUrl(url)
+      setImageFileName(file.name)
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : "The photo could not be uploaded. Please try again."
+      setImageError(message)
+      setImageFileName("")
+      toast.add({ title: "Photo upload failed", description: message, type: "error" })
+    } finally {
+      setUploadingImage(false)
+    }
   }
 
   function clearImageFile() {
-    selectImageFile(undefined)
+    setImageUrl("")
+    setImageFileName("")
+    setImageError(null)
     setFileInputKey((current) => current + 1)
   }
 
@@ -157,8 +176,9 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
     setOriginalPrice(item?.originalPrice != null ? item.originalPrice.toFixed(2) : "")
     setDescription(item?.description ?? "")
     setImageUrl(item?.imageUrl ?? "")
-    revokeImageObjectUrl()
-    setImageFile(item?.imageFileName ? { name: item.imageFileName, url: "" } : null)
+    setImageFileName(item?.imageFileName ?? "")
+    setUploadingImage(false)
+    setImageError(null)
     setFileInputKey((current) => current + 1)
     setPrepTime(initialPrepTime)
     setAvailable(item?.available ?? true)
@@ -171,7 +191,7 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isSubmitting) return
+    if (isSubmitting || uploadingImage) return
 
     const nextErrors: {
       name?: string
@@ -194,9 +214,15 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
     }
 
     setErrors(nextErrors)
-    setSubmittedName(null)
     setServerError(null)
-    if (Object.keys(nextErrors).length > 0) return
+    if (Object.keys(nextErrors).length > 0) {
+      toast.add({
+        title: isEdit ? "Menu item not updated" : "Menu item not added",
+        description: "Please fix the highlighted fields and try again.",
+        type: "error",
+      })
+      return
+    }
 
     setIsSubmitting(true)
 
@@ -210,7 +236,7 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
         : null,
       description: description.trim() || null,
       imageUrl: imageUrl.trim() || null,
-      imageFileName: imageFile?.name ?? null,
+      imageFileName: imageFileName.trim() || null,
       prepTime,
       available,
       vegetarian,
@@ -225,8 +251,8 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
         })
 
         toast.add({
-          title: "Menu item updated",
-          description: `“${trimmedName}” was saved successfully.`,
+          title: "Menu item updated successfully!",
+          description: `“${trimmedName}” was saved and sent back for review.`,
           type: "success",
         })
         router.push("/dashboard?section=my-menu-items")
@@ -238,8 +264,13 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
         body: JSON.stringify(payload),
       })
 
-      setSubmittedName(trimmedName)
       resetForm()
+      toast.add({
+        title: "Menu item added successfully!",
+        description: `“${trimmedName}” was submitted for admin review.`,
+        type: "success",
+      })
+      onCreated?.()
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         const callbackUrl = item
@@ -249,13 +280,22 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
         return
       }
 
-      setServerError(
-        error instanceof Error
+      // apiFetch/ApiError preserves the backend message (validation, 500, etc.)
+      // and maps network failures to a readable message. Only fall back when we
+      // receive an unexpected non-API exception.
+      const message =
+        error instanceof ApiError
           ? error.message
           : isEdit
-            ? "Could not update this item. Please try again."
-            : "Could not add this item. Please try again."
-      )
+            ? "Failed to update menu item. Please try again."
+            : "Failed to add menu item. Please try again."
+
+      setServerError(message)
+      toast.add({
+        title: isEdit ? "Menu item not updated" : "Failed to add menu item",
+        description: message,
+        type: "error",
+      })
     } finally {
       setIsSubmitting(false)
     }
@@ -263,16 +303,6 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
 
   return (
     <form onSubmit={handleSubmit} className="mt-6">
-      {submittedName ? (
-        <Alert className="mb-4 border-brand/30 bg-brand/5 text-foreground">
-          <CircleCheckIcon className="text-brand" />
-          <AlertDescription>
-            <span className="font-semibold">“{submittedName}” added.</span> It
-            has been sent to the menu — check My Menu Items to see it listed.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
       {serverError ? (
         <Alert variant="destructive" className="mb-4 bg-destructive/5">
           <CircleAlertIcon />
@@ -519,15 +549,25 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
                   htmlFor="menu-item-image-file"
                   className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-brand/40 bg-brand/5 px-4 py-6 text-center transition-colors hover:bg-brand/10 focus-within:ring-3 focus-within:ring-ring/50"
                 >
-                  <ImagePlusIcon className="size-6 text-brand" />
+                  {uploadingImage ? (
+                    <Spinner className="size-6 text-brand" />
+                  ) : (
+                    <ImagePlusIcon className="size-6 text-brand" />
+                  )}
                   <span className="text-sm font-semibold">
-                    {imageFile ? imageFile.name : "Upload a photo"}
+                    {uploadingImage
+                      ? "Uploading…"
+                      : imageFileName || "Upload a photo"}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    PNG or JPG — or paste a photo URL above
+                    PNG, JPG, WEBP or GIF, up to 5 MB — or paste a photo URL
+                    above
                   </span>
                 </label>
-                {imageFile ? (
+                {imageError ? (
+                  <p className="mt-2 text-sm text-destructive">{imageError}</p>
+                ) : null}
+                {imageUrl ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -579,7 +619,7 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
                       ? router.push("/dashboard?section=my-menu-items")
                       : resetForm()
                   }
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || uploadingImage}
                   className="h-11 w-full rounded-lg sm:w-auto"
                 >
                   <RotateCcwIcon />
@@ -587,13 +627,13 @@ export function AddMenuItemForm({ item }: { item?: MenuItem | null }) {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || uploadingImage}
                   className="h-11 w-full rounded-lg bg-brand px-5 text-sm font-semibold text-brand-foreground shadow-sm hover:bg-brand/90 sm:w-auto"
                 >
                   {isSubmitting ? (
                     <>
                       <Spinner />
-                      {isEdit ? "Updating…" : "Adding…"}
+                      {isEdit ? "Updating..." : "Adding..."}
                     </>
                   ) : isEdit ? (
                     <>

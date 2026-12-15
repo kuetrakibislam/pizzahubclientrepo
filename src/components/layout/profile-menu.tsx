@@ -27,6 +27,7 @@ export function ProfileMenu({ user }: { user: ProfileUser }) {
 
     // A full document load clears the client router cache and every page
     // state preserved by Activity, so the next sign-in starts from scratch.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full reload, see above
     window.location.assign("/")
   }
 

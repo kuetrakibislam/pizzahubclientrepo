@@ -14,6 +14,11 @@ export const authClient = createAuthClient({
     process.env.NEXT_PUBLIC_SERVER_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
     "http://localhost:5000",
+
+  fetchOptions: {
+    credentials: "include",
+  },
+  
   plugins: [
     // Types for the custom user fields. Privileged fields (premium, isBlocked)
     // are `input: false`, so they can never be set through sign-up/updateUser.
